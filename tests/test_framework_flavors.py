@@ -10,8 +10,8 @@ import types
 
 import pytest
 
-from hpcagent_bench.categories import Language
 from hpcagent_bench import frameworks, modules
+from hpcagent_bench.categories import Language
 from hpcagent_bench.columns import FRAMEWORKS
 from hpcagent_bench.frameworks import NativeFramework, PlutoFramework
 from hpcagent_bench.frameworks import framework as framework_module
@@ -19,16 +19,21 @@ from hpcagent_bench.frameworks.framework import (
     Framework,
     framework_bases,
     framework_class,
-    framework_flavors,
     generate_framework,
 )
 from hpcagent_bench.languages import LANG_TARGET, gpu_backend
 from hpcagent_bench.vocabulary import Arch
-from tests.probe_flavor import PROBE_STAGES, probe_flavor  # noqa: F401 -- the fixture
+from tests.probe_flavor import PROBE_STAGES
 
-#: The C family, one flavor per (vendor, autopar) pair. Pinned here so a vendor setup cannot be
+
+def framework_flavors(base: str) -> list[str]:
+    """The flat framework names that are flavors of ``base``."""
+    return [name for name, column in FRAMEWORKS.entries.items() if column.base == base]
+
+
+#: The C family, one flavor per (vendor, autopar) pair (icx and AOCC have no autopar one). Pinned here so a vendor setup cannot be
 #: dropped, or a serial one added back, without this test saying so.
-C_FAMILY = ["cc", "cc_autopar", "cc_llvm", "cc_llvm_autopar", "cc_nvhpc", "cc_nvhpc_autopar"]
+C_FAMILY = ["cc", "cc_autopar", "cc_llvm", "cc_llvm_autopar", "cc_nvhpc", "cc_nvhpc_autopar", "cc_icx", "cc_aocc"]
 
 
 def test_native_family_is_the_base_languages_their_autopar_and_polly() -> None:
@@ -38,7 +43,7 @@ def test_native_family_is_the_base_languages_their_autopar_and_polly() -> None:
     # a C-vs-C++ reading is within one compiler family instead of across two. All build through
     # the one NativeFramework wrapper.
     assert sorted(framework_flavors("native")) == sorted(
-        [*C_FAMILY, "llvm", "cpp", "fortran", "fortran_autopar", "flang", "polly"]
+        [*C_FAMILY, *(f"{n}_fastmath" for n in C_FAMILY), "llvm", "cpp", "fortran", "fortran_autopar", "flang", "polly"]
     )
     for name in framework_flavors("native"):
         assert type(generate_framework(name)) is NativeFramework
@@ -47,10 +52,9 @@ def test_native_family_is_the_base_languages_their_autopar_and_polly() -> None:
 def test_pluto_is_its_own_base_and_a_native_subclass() -> None:
     # Pluto is a separate toolchain (polycc source-to-source), not a native flavor, and the base
     # carries the polyhedral columns that compile a tool's output of the same scop: polycc on the CPU,
-    # Polygeist on both devices and PPCG, the polyhedral GPU generator.
+    # Polygeist on the GPU and PPCG, the polyhedral GPU generator.
     assert sorted(framework_flavors("pluto")) == [
         "pluto",
-        "polygeist_cpu",
         "polygeist_gpu",
         "ppcg",
         "ppcg_cuda",
@@ -87,6 +91,8 @@ def test_native_flavors_carry_language_and_compiler() -> None:
         "flang": ("fortran", "flang"),
         "polly": ("cpp", "clangpp"),
         "pluto": ("c", "clang-pluto"),
+        "cc_icx": ("c", "icx"),
+        "cc_aocc": ("c", "aocc"),
     }
     for name, (lang, block) in expect.items():
         column = FRAMEWORKS.entries[name]
@@ -222,9 +228,9 @@ def test_the_build_tables_are_projections_of_the_registry() -> None:
     from hpcagent_bench.languages import compiler_names
 
     entries = FRAMEWORKS.entries.items()
-    assert native_runtime.FRAMEWORK_COMPILER == {n: c.compiler for n, c in entries if c.compiler is not None}
-    assert native_runtime.FRAMEWORK_FLAGS == {n: c.flags for n, c in entries if c.flags is not None}
-    assert native_runtime.AUTOPAR_GATED == {n: c.autopar_gate for n, c in entries if c.autopar_gate is not None}
+    assert {n: c.compiler for n, c in entries if c.compiler is not None} == native_runtime.FRAMEWORK_COMPILER
+    assert {n: c.flags for n, c in entries if c.flags is not None} == native_runtime.FRAMEWORK_FLAGS
+    assert {n: c.autopar_gate for n, c in entries if c.autopar_gate is not None} == native_runtime.AUTOPAR_GATED
     assert {"cc_autopar", "polly", "pluto"} <= set(native_runtime.FRAMEWORK_FLAGS), "vacuous projection"
     assert set(native_runtime.FRAMEWORK_COMPILER.values()) <= set(compiler_names())
     assert all(isinstance(modules.member(flags, preset), str) for preset in native_runtime.FRAMEWORK_FLAGS.values())

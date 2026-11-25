@@ -334,6 +334,16 @@ def test_workspace_candidate_reads_the_folder_of_the_episodes_last_attempt(
     assert promoter.workspace_dir(run, "setup.n0.p9.w9") is None
 
 
+def test_a_torn_last_line_in_the_folder_record_does_not_hide_the_episodes_folder(
+    promoter: ModuleType, tmp_path: pathlib.Path
+) -> None:
+    """A job killed mid-append leaves half a JSON line; the episodes recorded before it keep their folders."""
+    run = workspace_run(tmp_path, "kernel.f90", "subroutine k\nend subroutine\n")
+    with (run / promoter.AGENT_FOLDERS_LOG).open("a", encoding="utf-8") as record:
+        record.write('{"episode_id": "setup.n0.p8')
+    assert promoter.workspace_dir(run, "setup.n0.p7.w7") == run / "shared" / WORKSPACE_FOLDER
+
+
 @pytest.mark.parametrize(("extension", "language"), [(".hip", "hip"), (".cu", "cuda")])
 def test_workspace_candidate_pairs_the_device_unit(
     promoter: ModuleType, tmp_path: pathlib.Path, extension: str, language: str
@@ -500,12 +510,12 @@ def test_a_grade_from_before_the_final_attempt_is_not_promoted(promoter: ModuleT
 
 
 def test_without_a_cut_the_wiped_attempts_grade_still_wins(promoter: ModuleType, tmp_path: pathlib.Path) -> None:
-    """The same shard read with no stamp: this is what every legacy caller keeps doing, and it is
+    """The same shard read with no stamp: the wiped attempt's 9.0x is the best correct score, which is
     why the cut has to be passed rather than inferred."""
     run_dir = make_relaunched_run_dir(tmp_path)
 
     (item,) = promoter.candidates(run_dir, only_episode_id="setup.n0.p1.w1")
-    assert item["source"] == "/* the answer */"  # newest source wins
+    assert item["source"] == "/* wiped */"  # the best correct score wins
     assert promoter.best_speedups(run_dir)[("setup.n0.p1.w1", "gemm")] == 9.0
 
 
@@ -521,12 +531,12 @@ def test_a_correct_but_slower_score_is_promoted(promoter: ModuleType, tmp_path: 
     assert item["source"] == "/* the answer */"
 
 
-def test_last_passing_ignores_a_grade_made_before_the_cut(promoter: ModuleType, tmp_path: pathlib.Path) -> None:
+def test_best_passing_ignores_a_grade_made_before_the_cut(promoter: ModuleType, tmp_path: pathlib.Path) -> None:
     run_dir = make_relaunched_run_dir(tmp_path)
 
-    item = promoter.last_passing(run_dir, "gemm", "setup.n0.p1.w1", since_ms=2000)
+    item = promoter.best_passing(run_dir, "gemm", "setup.n0.p1.w1", since_ms=2000)
     assert (item["source"], item["language"]) == ("/* the answer */", "c")
-    assert promoter.last_passing(run_dir, "gemm", "setup.n0.p1.w1", since_ms=4000) is None
+    assert promoter.best_passing(run_dir, "gemm", "setup.n0.p1.w1", since_ms=4000) is None
 
 
 def test_the_teardown_sweep_reads_each_workers_cut_off_its_own_worker_directory(
@@ -617,3 +627,15 @@ def test_a_promotion_reads_the_routers_verdict(
     monkeypatch.setattr(promoter.urllib.request, "urlopen", fake_urlopen([], body=verdict))
     item = {"kernel": "gemm", "episode_id": "setup.n0.p1.w1", "language": "c", "source": "void gemm(void){}"}
     assert promoter.promote("http://judge:8800", item, dry_run=False, rank=0).startswith(expected)
+
+
+def test_the_old_budget_name_is_refused_not_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    """PROMOTE_BUDGET_S became PROMOTE_BUDGET_SECONDS; read silently, the old name would leave the 1800 s default."""
+    monkeypatch.setenv("PROMOTE_BUDGET_S", "60")
+    with pytest.raises(SystemExit, match="PROMOTE_BUDGET_S is renamed PROMOTE_BUDGET_SECONDS"):
+        fresh("promote_unsubmitted")
+
+
+def test_the_budget_reads_its_seconds_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PROMOTE_BUDGET_SECONDS", "60")
+    assert fresh("promote_unsubmitted").PROMOTE_BUDGET_S == 60.0

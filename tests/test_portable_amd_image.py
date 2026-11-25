@@ -207,14 +207,49 @@ def test_install_edfs_renders_each_partition_edf_with_its_own_arch(tmp_path: pat
             assert {var: rendered["env"][var] for var in ARCH_VARS} == dict.fromkeys(ARCH_VARS, arch), name
 
 
-def test_the_mlscale_edf_is_the_judge_edf_plus_the_hwloc_preload(tmp_path: pathlib.Path) -> None:
+def test_a_release_freezes_every_edf_on_an_image_no_promote_moves(tmp_path: pathlib.Path) -> None:
+    """CE_IMAGE_RELEASE=v10: each <edf>-v10 mounts a hard link of the live image with its sidecars; a promote renames
+    a new image over the live name and renders the live EDFs only, and a second freeze keeps what the first wrote."""
+    ce, edf_dir = tmp_path / "ce", tmp_path / "edf"
+    ce.mkdir()
+    for image in images_env(*AMD_ROLES):
+        (ce / image).write_bytes(b"old")
+        (ce / f"{image}.digest").write_text("sha256:old\n", encoding="utf-8")
+    env = {"HOME": str(tmp_path), "SCRATCH": str(tmp_path), "CE_IMAGES": str(ce), "EDF_DIR": str(edf_dir)}
+    freeze = {**env, "CE_PLATFORM": "amd", "CE_IMAGE_RELEASE": "v10"}
+    done = run(["bash", str(CE / "install_edfs.sh")], freeze)
+    assert done.returncode == 0, done.stderr
+    frozen = ce / LIVE["judge"].replace(".sqsh", "-v10.sqsh")
+    assert edf(edf_dir, "hpcagent-bench-judge-mi200-latest-v10")["image"] == str(frozen)
+    assert frozen.stat().st_ino == (ce / LIVE["judge"]).stat().st_ino
+    assert (ce / f"{frozen.name}.digest").read_text(encoding="utf-8") == "sha256:old\n"
+    release_edf = (edf_dir / "hpcagent-bench-judge-mi200-latest-v10.toml").read_text(encoding="utf-8")
+
+    candidate = ce / CANDIDATES["judge"]
+    candidate.write_bytes(b"new")
+    (ce / f"{candidate.name}.digest").write_text("sha256:new\n", encoding="utf-8")
+    (ce / f"{candidate.name}.verified").write_text("verified role=judge job=1 digest=sha256:new\n", encoding="utf-8")
+    done = run(["bash", str(CE / "registry.sh"), "promote", "judge"], {**env, "CE_IMAGE_RELEASE": "v10"})
+    assert done.returncode == 0, done.stderr
+    assert (ce / LIVE["judge"]).read_bytes() == b"new"
+    assert frozen.read_bytes() == b"old"
+    assert (edf_dir / "hpcagent-bench-judge-mi200-latest-v10.toml").read_text(encoding="utf-8") == release_edf
+
+    done = run(["bash", str(CE / "install_edfs.sh"), "judge-mi200"], freeze)
+    assert done.returncode == 0, done.stderr
+    assert "kept: a release EDF is never rewritten" in done.stdout
+    assert frozen.read_bytes() == b"old"
+
+
+def test_the_mlscale_edf_is_the_judge_edf_and_both_preload_the_hwloc(tmp_path: pathlib.Path) -> None:
+    """Every AMD judge EDF preloads the distro hwloc (the image's spack hwloc is ~pci, so a cross-node MPI_Init
+    asserts on the NIC lookup); the mlscale view is the judge EDF itself."""
     done, edf_dir = install_edfs(tmp_path, images_env(*AMD_ROLES))
     assert done.returncode == 0, done.stderr
-    judge = (edf_dir / "hpcagent-bench-judge-mi200-latest.toml").read_text(encoding="utf-8").splitlines()
-    mlscale = (edf_dir / "hpcagent-bench-judge-mi200-mlscale-latest.toml").read_text(encoding="utf-8").splitlines()
-    differ = [(a, b) for a, b in zip(judge, mlscale, strict=True) if a != b]
-    preload = str(edf(edf_dir, "hpcagent-bench-judge-mi200-latest")["env"]["LD_PRELOAD"])
-    assert differ == [(f'LD_PRELOAD = "{preload}"', f'LD_PRELOAD = "{preload}:{HWLOC}"')], differ
+    judge = (edf_dir / "hpcagent-bench-judge-mi200-latest.toml").read_text(encoding="utf-8")
+    mlscale = (edf_dir / "hpcagent-bench-judge-mi200-mlscale-latest.toml").read_text(encoding="utf-8")
+    assert judge == mlscale
+    assert str(edf(edf_dir, "hpcagent-bench-judge-mi200-latest")["env"]["LD_PRELOAD"]).endswith(f":{HWLOC}")
 
 
 @pytest.mark.parametrize(("role", "target"), [("judge-agent-amd", "agent"), ("judge", "judge")])
@@ -262,6 +297,7 @@ def test_verify_only_reverifies_the_candidates_without_building(tmp_path: pathli
     ce = repo / "containers" / "images"
     (ce / "judge-agent-amd").mkdir(parents=True)
     (scratch / "ce-images").mkdir(parents=True)
+    (repo / "third_party" / "KernelBench" / "KernelBench").mkdir(parents=True)  # the judge build's submodule guard
     for name in ("build_common.sh", "images.env", "gpu_arch.env", "cpu_target.env", "build.sh"):
         shutil.copy2(CE / name, ce / name)
     shutil.copy2(CE / "judge-agent-amd" / "image.sh", ce / "judge-agent-amd" / "image.sh")
@@ -289,12 +325,21 @@ def test_verify_only_reverifies_the_candidates_without_building(tmp_path: pathli
         assert marker == f"verified role={role} job=7 digest=sha256:abc\n", target
 
 
+def test_a_build_submitted_outside_the_checkout_root_stops_at_once(tmp_path: pathlib.Path) -> None:
+    """Submitted from containers/images, REPO is wrong: the job names that before it sources anything."""
+    env = {"SCRATCH": str(tmp_path), "REPO": str(CE), "SLURM_JOB_ID": "7"}
+    done = run(["bash", str(CE / "build_and_verify.sbatch"), "vllm-cuda"], env)
+    assert done.returncode == 2
+    assert "is not the checkout root" in done.stderr
+
+
 def test_verify_stage_carries_the_any_host_cpu_rows_on_a_gpu_partition(tmp_path: pathlib.Path) -> None:
     """The CPU rows' partition is "-": a CPU build on an mi300 allocation still verifies both images."""
     repo, scratch = tmp_path / "repo", tmp_path / "scratch"
     ce = repo / "containers" / "images"
     (ce / "judge-agent-cpu").mkdir(parents=True)
     (scratch / "ce-images").mkdir(parents=True)
+    (repo / "third_party" / "KernelBench" / "KernelBench").mkdir(parents=True)  # the judge build's submodule guard
     for name in ("build_common.sh", "images.env", "gpu_arch.env", "cpu_target.env", "build.sh"):
         shutil.copy2(CE / name, ce / name)
     shutil.copy2(CE / "judge-agent-cpu" / "image.sh", ce / "judge-agent-cpu" / "image.sh")
@@ -428,11 +473,12 @@ if __name__ == "__main__":
     test_the_pip_wheel_cache_is_keyed_by_the_target_list()
     test_images_env_points_every_amd_partition_edf_at_the_one_image()
     test_install_edfs_renders_each_partition_edf_with_its_own_arch(pathlib.Path(tempfile.mkdtemp()))
-    test_the_mlscale_edf_is_the_judge_edf_plus_the_hwloc_preload(pathlib.Path(tempfile.mkdtemp()))
+    test_the_mlscale_edf_is_the_judge_edf_and_both_preload_the_hwloc(pathlib.Path(tempfile.mkdtemp()))
     for role, target in [("judge-agent-amd", "agent"), ("judge", "judge")]:
         test_promote_moves_each_candidate_over_its_live_name(pathlib.Path(tempfile.mkdtemp()), role, target)
     test_promote_refuses_a_candidate_rebuilt_after_it_was_verified(pathlib.Path(tempfile.mkdtemp()))
     test_verify_only_reverifies_the_candidates_without_building(pathlib.Path(tempfile.mkdtemp()))
+    test_a_build_submitted_outside_the_checkout_root_stops_at_once(pathlib.Path(tempfile.mkdtemp()))
     test_verify_stage_carries_the_any_host_cpu_rows_on_a_gpu_partition(pathlib.Path(tempfile.mkdtemp()))
     test_a_native_build_is_asked_for_by_name_and_otherwise_refused()
     for flavor in ["latest", "native"]:
@@ -444,3 +490,4 @@ if __name__ == "__main__":
     for recipe in ["judge-agent-amd", "judge-agent-cpu"]:
         test_every_spack_image_labels_its_cpu_target_after_declaring_it(recipe)
     test_push_refuses_a_native_build()
+    test_a_release_freezes_every_edf_on_an_image_no_promote_moves(pathlib.Path(tempfile.mkdtemp()))

@@ -31,7 +31,6 @@ COMMON_VARS = (
     "CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS",
     "CLAUDE_STREAM_IDLE_TIMEOUT_MS",
     "API_FORCE_IDLE_TIMEOUT",
-    "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
 )
 
 #: The launcher's default for each of them. The idle watchdog is the wall that fires first in Claude
@@ -48,13 +47,12 @@ LAUNCHER_DEFAULTS = {
     # The event watchdog takes the SAME derived number, never a second one.
     "CLAUDE_STREAM_IDLE_TIMEOUT_MS": "${CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS}",
     "API_FORCE_IDLE_TIMEOUT": "0",
-    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "32768",
 }
 
 #: The rungs each model's server accepts, lowest first, whether that server is a local SGLang/vLLM
 #: job or a hosted provider API. Qwen's chat template raises on anything outside low/medium/xhigh --
 #: it has no `high` -- and GPT-OSS's stops at high; Kimi and GLM have no ladder at all. The launcher
-#: resolves AGENT_EFFORT from these, so a .env that also spelled a rung would be a second source of
+#: resolves HPCAGENT_BENCH_AGENT_EFFORT from these, so a .env that also spelled a rung would be a second source of
 #: truth for the one thing a ladder exists to decide.
 LADDERS = {
     "qwen38": "low medium xhigh",
@@ -124,9 +122,13 @@ def test_a_base_env_sets_none_of_the_common_client_settings(path: str, name: str
 
 @pytest.mark.parametrize("name", COMMON_VARS)
 def test_the_launcher_exports_each_common_setting_with_its_default(name: str) -> None:
-    """The .env files do not carry these, so the launcher's default IS what every setup runs at."""
+    """The .env files do not carry these, so the launcher's default IS what every setup runs at. A default a
+    command computes is assigned under a guard, so the command's failure stops the run instead of exporting ""."""
     default = LAUNCHER_DEFAULTS[name]
-    assert f'export {name}="${{{name}:-{default}}}"' in LAUNCHER.read_text(encoding="utf-8")
+    launcher = LAUNCHER.read_text(encoding="utf-8")
+    one_line = f'export {name}="${{{name}:-{default}}}"'
+    guarded = f'if [[ -z "${{{name}:-}}" ]]; then\n        {name}="{default}" || exit 1\n    fi\n    export {name}\n'
+    assert (one_line in launcher) != (guarded in launcher)
 
 
 @pytest.mark.parametrize("path", ENGINE_BASE_ENVS)
@@ -147,17 +149,17 @@ def test_a_base_env_declares_the_ladder_its_server_accepts_and_no_rung(path: str
     """The .env states what the SERVER accepts; the launcher states which rung of it to take. A .env
     that also spelled the rung is how oss120b and qwen38 came to be compared at rungs nobody had
     written down together. A model with no ladder declares an empty one rather than omitting the key,
-    because a MISSING AGENT_EFFORT still defaults to xhigh in agent_driver.py."""
+    because a MISSING HPCAGENT_BENCH_AGENT_EFFORT still defaults to xhigh in agent_driver.py."""
     values = env_values(path)
-    assert "AGENT_EFFORT" not in values, f"{path} spells a rung the launcher resolves"
-    assert values.get("EFFORT_LADDER") == LADDERS[path.removeprefix("experiment:")]
+    assert "HPCAGENT_BENCH_AGENT_EFFORT" not in values, f"{path} spells a rung the launcher resolves"
+    assert values.get("HPCAGENT_BENCH_AGENT_EFFORT_LADDER") == LADDERS[path.removeprefix("experiment:")]
 
 
 @pytest.mark.parametrize("path", BASE_ENVS)
 def test_the_policy_resolves_each_declared_ladder_to_the_rung_that_model_runs_at(path: str) -> None:
     """The ladders are only right if the rung they resolve to is the one the experiment meant to run."""
     model = path.removeprefix("experiment:")
-    assert effort.resolve(env_values(path)["EFFORT_LADDER"]) == RESOLVED[model]
+    assert effort.resolve(env_values(path)["HPCAGENT_BENCH_AGENT_EFFORT_LADDER"]) == RESOLVED[model]
 
 
 def test_every_cli_idle_wall_resolves_to_the_one_derived_value() -> None:
@@ -166,12 +168,11 @@ def test_every_cli_idle_wall_resolves_to_the_one_derived_value() -> None:
     reads "0" as falsy and then passes ``timeout: false`` to fetch). A 262144-token qwen38 setup at 40
     agents per node derives the CLI's 30-minute ceiling."""
     names = ("CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS", "CLAUDE_STREAM_IDLE_TIMEOUT_MS", "API_FORCE_IDLE_TIMEOUT")
-    lines = [
-        line.strip()
-        for line in LAUNCHER.read_text(encoding="utf-8").splitlines()
-        if line.strip().startswith(tuple(f"export {name}=" for name in names))
-    ]
-    assert len(lines) == len(names)
+    launcher = LAUNCHER.read_text(encoding="utf-8").splitlines()
+    first = next(i for i, line in enumerate(launcher) if f'"${{{names[0]}:-}}"' in line)
+    last = next(i for i, line in enumerate(launcher) if line.strip().startswith(f"export {names[-1]}="))
+    lines = [line.strip() for line in launcher[first : last + 1]]
+    assert all(any(line.startswith(f"export {name}") for line in lines) for name in names), lines
     script = "\n".join([*lines, *(f'echo "{name}=${{{name}}}"' for name in names)])
     done = subprocess.run(
         ["bash", "-c", script],

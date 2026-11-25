@@ -1082,11 +1082,7 @@ def test_rocprofv3_traces_a_hip_submission_through_the_judge_on_a_real_amd_node(
 
     monkeypatch.setenv("HPCAGENT_BENCH_SHARED_DIR", str(tmp_path))
     submission = Submission(language=Language.HIP, source=_DEVICE_CUDA_GEMM_HOST, device_source=HIP_GEMM_KERNELS)
-    body = (
-        tools.JudgeClient(make_judge(ServiceConfig())[1])
-        .profile(submission, "gemm", preset=Preset.S, tool="rocprofv3", reps=1)
-        .root
-    )
+    body = tools.JudgeClient(make_judge(ServiceConfig())[1]).profile(submission, "gemm", tool="rocprofv3", reps=1).root
     assert isinstance(body, DeviceTraceReport), body
     assert body.build_ok is True, body
     assert body.tool == "rocprofv3", body
@@ -1210,11 +1206,11 @@ def test_a_child_sealed_around_its_tracer_enters_no_seal_of_its_own(
     request.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(profiling, "child_request", lambda text: {})
     monkeypatch.setattr(profiling, "run_workload", workload)
-    before = config.override_snapshot()
+    before = config.OVERRIDES.snapshot()
     try:
         argv = gpu_profiling.measured_argv(request, sealed_outside=sealed_outside)
         assert gpu_profiling.main(argv[argv.index(gpu_profiling.MODULE) + 1 :]) == 0
     finally:
-        config.restore_overrides(before)
+        config.OVERRIDES.replace(before)
     (plan,) = plans
     assert (plan is None) is sealed_outside, plan

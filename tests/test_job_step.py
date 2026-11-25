@@ -11,6 +11,8 @@ import subprocess
 import pytest
 
 from hpcagent_bench import paths
+from hpcagent_bench.cluster import jobs
+from hpcagent_bench.harness import judge_scheduler, native_call
 from tests.bash_stub import bash_stub
 
 REPO = paths.ROOT
@@ -31,6 +33,7 @@ def run_job(
     ending: str = "exit 0",
     lscpu: str = LSCPU,
     scontrol: str = "echo nodeA; echo nodeB",
+    srun_help: str = "--oom-kill-step",
     **extra_env: str,
 ) -> subprocess.CompletedProcess[str]:
     """``script args`` with 4 tasks of 2 cores on 2 nodes under stubs: ``srun`` logs its options to ``srun.log`` and
@@ -42,6 +45,7 @@ def run_job(
     bash_stub(
         stubs,
         "srun",
+        f'[[ "$1" == --help ]] && {{ echo "{srun_help}"; exit 0; }}\n'
         f'opts=(); while [[ "$1" == --* ]]; do opts+=("$1"); shift; done\necho "${{opts[*]}}" >>{tmp_path}/srun.log\n'
         'exec "$@"',
     )
@@ -101,6 +105,15 @@ def test_grade_under_runs_every_shard_as_its_own_step_where_its_task_would_run(t
         f"--out-dir {tmp_path / 'out'}"
         for shard in range(4)
     ]
+
+
+def test_an_srun_without_oom_kill_step_launches_every_shard_without_it(tmp_path: pathlib.Path) -> None:
+    """Slurm before 24.05 (ault's 20.11) rejects --oom-kill-step and would fail every step."""
+    done = run_job(tmp_path, "grade-under.sbatch", str(tmp_path / "w.jsonl"), str(tmp_path / "out"), srun_help="")
+    assert done.returncode == 0, done.stderr
+    steps = (tmp_path / "srun.log").read_text().splitlines()
+    assert len(steps) == 4
+    assert not any("--oom-kill-step" in step for step in steps)
 
 
 def test_a_shard_step_rederives_its_thread_limit_and_its_cores(tmp_path: pathlib.Path) -> None:
@@ -165,6 +178,30 @@ def test_a_core_mask_keys_a_core_by_socket_too(tmp_path: pathlib.Path) -> None:
     assert (done.returncode, done.stdout.strip()) == (0, "0xf0"), done.stderr
 
 
+def test_a_step_loads_its_runtimes_at_its_widest_domains_cores(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An uneven split, one core of the first NUMA domain and every CPU of the second: the step's team is the second
+    domain's physical cores, the count jobs.slot_width takes, so the wide slot's child narrows it rather than being
+    refused for a runtime loaded at the first domain's one core."""
+    domains = [sorted(cpus) for cpus in judge_scheduler.node_cpus().values() if cpus]
+    if len(domains) < 2:
+        pytest.skip("needs two NUMA domains")
+    cpus = {domains[0][0], *domains[1]}
+    bash_stub(tmp_path / "bin", "python", 'echo "${OMP_NUM_THREADS:-}"')
+    step = f'. {CLUSTER / "job_step.sh"}; bash -c "${{JOB_STEP_SCRIPT}}" _'
+    done = subprocess.run(
+        ["taskset", "-c", ",".join(map(str, sorted(cpus))), "bash", "-c", step],
+        env={**os.environ, "JOB_STEP_PYTHON": str(tmp_path / "bin" / "python")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    monkeypatch.setattr(os, "sched_getaffinity", lambda pid: cpus)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == str(jobs.slot_width()) == str(len(native_call.grading_cpus(None)) - 1)
+
+
 @pytest.mark.parametrize("shape", [{}, {"GANG_NODES": "2"}], ids=["shards", "gangs"])
 def test_a_node_list_scontrol_could_not_read_ends_the_job_nonzero(
     tmp_path: pathlib.Path, shape: dict[str, str]
@@ -214,6 +251,27 @@ def test_a_failed_baseline_begin_or_finish_does_not_stop_the_next_column(tmp_pat
         ("dace_cpu_canon", "begin"),
         ("dace_cpu_canon", "run"),
         ("dace_cpu_canon", "finish"),
+    ]
+
+
+def test_a_job_scripts_path_flags_are_made_absolute_in_either_spelling(tmp_path: pathlib.Path) -> None:
+    """job_step_paths: the value of a named path flag, as ``--flag value`` or ``--flag=value``, becomes absolute (a
+    container step starts in the image's workdir); every other word passes unchanged."""
+    script = (
+        f". {CLUSTER / 'job_step.sh'}\n"
+        "job_step_paths --kernels-file --opt -- --kernels-file k.txt --opt=o.yaml --preset S --tag=llr40\n"
+        'printf "%s\\n" "${JOB_STEP_ARGS[@]}"'
+    )
+    done = subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines() == [
+        "--kernels-file",
+        str(tmp_path / "k.txt"),
+        "--opt",
+        str(tmp_path / "o.yaml"),
+        "--preset",
+        "S",
+        "--tag=llr40",
     ]
 
 

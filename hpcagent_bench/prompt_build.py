@@ -48,8 +48,8 @@ __all__ = [
     "env_layers",
     "expand_includes",
     "load_overlay",
-    "overlay_path",
     "main",
+    "overlay_path",
     "overlays_for",
     "provenance",
     "resolve_layers",
@@ -283,6 +283,7 @@ def provenance(prompt: Prompt, touched: Mapping[str, list[str]]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command line: build a setup's prompt from its overlays and packet."""
     parser = argparse.ArgumentParser(
         prog="python -m hpcagent_bench.prompt_build", description=(__doc__ or "").split("\n")[0]
     )

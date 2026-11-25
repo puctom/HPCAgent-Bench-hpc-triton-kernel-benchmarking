@@ -25,6 +25,7 @@ from http import HTTPStatus
 import httpx
 
 from hpcagent_bench import fused
+from hpcagent_bench.cache_files import append_line, replacing
 
 __all__ = [
     "DONE_SUFFIX",
@@ -35,7 +36,6 @@ __all__ = [
     "ReplayReport",
     "append",
     "freeze",
-    "thaw",
     "pending",
     "queue_path",
     "read",
@@ -44,6 +44,7 @@ __all__ = [
     "spool",
     "spool_dir",
     "spooled",
+    "thaw",
 ]
 
 #: The queue beside a rank's results DB: ``hpcagent_bench0.db`` -> ``hpcagent_bench0.deferred.jsonl``.
@@ -87,17 +88,9 @@ def queue_path() -> pathlib.Path:
 
 
 def append(path: pathlib.Path, entry: DeferredSubmit) -> None:
-    """Append ``entry`` to ``path`` as one JSON line, flushed to disk before the answer goes out; a torn last line
-    (a judge killed mid-write) is ended first, so the new entry stays readable."""
-    line = json.dumps(dataclasses.asdict(entry), sort_keys=True) + "\n"
+    """Append ``entry`` to ``path`` as one JSON line (:func:`append_line`), on disk before the answer goes out."""
     with QUEUE_LOCK:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a+b") as handle:
-            size = handle.seek(0, os.SEEK_END)
-            torn = size > 0 and os.pread(handle.fileno(), 1, size - 1) != b"\n"
-            handle.write((b"\n" if torn else b"") + line.encode("utf-8"))
-            handle.flush()
-            os.fsync(handle.fileno())
+        append_line(path, json.dumps(dataclasses.asdict(entry), sort_keys=True))
 
 
 #: The write bits :func:`freeze` clears.
@@ -152,13 +145,10 @@ def spool(queue: pathlib.Path, library: pathlib.Path) -> pathlib.Path:
     target = spool_dir(queue) / f"{hashlib.sha256(data).hexdigest()}.so"
     if target.is_file():
         return target
-    target.parent.mkdir(parents=True, exist_ok=True)
-    scratch = target.with_name(f"{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    with scratch.open("wb") as handle:
+    with replacing(target) as scratch, scratch.open("wb") as handle:
         handle.write(data)
         handle.flush()
         os.fsync(handle.fileno())
-    scratch.replace(target)
     return target
 
 
@@ -239,8 +229,8 @@ def replay(queues: Sequence[pathlib.Path], judge_url: str, workers: int) -> Repl
         # Thawed first: a done entry is never replayed again, so nothing would thaw its folder afterwards.
         if entry.folder:
             thaw(pathlib.Path(entry.folder))
-        with lock, queue.with_name(queue.name + DONE_SUFFIX).open("a", encoding="utf-8") as handle:
-            handle.write(entry.request_id + "\n")
+        with lock:
+            append_line(queue.with_name(queue.name + DONE_SUFFIX), entry.request_id)
         return True
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:

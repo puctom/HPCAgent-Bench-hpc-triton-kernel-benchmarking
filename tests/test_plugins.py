@@ -27,6 +27,7 @@ from hpcagent_bench.harness import results_db, routes, service
 from hpcagent_bench.harness.judge_wire import JudgeError
 from hpcagent_bench.registry import Kind
 from hpcagent_bench.vocabulary import PacketDef
+from tests import results_seed
 
 TOOL = """
 from typing import Any
@@ -80,9 +81,9 @@ def probe(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[p
 
 def test_a_user_plugin_is_found_beside_the_shipped_ones(probe: pathlib.Path) -> None:
     found = agent_plugins.find(agent_plugins.plugin_dirs())
-    assert [plugin.name for plugin in found] == ["autokernel", "probeplugin"]
-    assert found[1].root == probe.resolve()
-    assert found[1].modules("tools") == ("echo",)
+    assert [plugin.name for plugin in found] == ["autokernel", "optimas", "probeplugin"]
+    assert found[2].root == probe.resolve()
+    assert found[2].modules("tools") == ("echo",)
 
 
 def test_a_plugin_tool_is_served_only_where_its_packet_carries_it(probe: pathlib.Path) -> None:
@@ -113,6 +114,7 @@ def test_a_plugin_packet_takes_the_next_slot_and_names_its_overlay(
         skills=("probeplugin-page",),
         tools=("probe_echo",),
         prompt_overlays=("probeplugin:prompt/overlay.yaml",),
+        route="probeplugin",
     )
 
 
@@ -159,6 +161,27 @@ def test_a_plugin_packet_named_like_a_registered_alias_is_refused_and_adds_nothi
     with pytest.raises(ValueError, match="'short' is already registered"):
         plugins.register_packets(agent_plugins.find([folder]))
     assert "aaa" not in kind.entries
+
+
+def test_a_plugin_found_again_keeps_its_packets_and_a_changed_one_is_refused(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The judge registers its plugins when its service module imports; a caller that clears register_once to read
+    another plugin list finds the same plugins again (NestForge's test fixture, with an editable bench's shipped
+    plugins), which once raised "already registered". Only a different definition under a taken key is a clash."""
+    folder = write_plugin(tmp_path, "aaa")
+    kind = Kind[PacketDef]("packets")
+    monkeypatch.setattr(plugins, "PACKETS", kind)
+    plugins.register_packets(agent_plugins.find([folder]))
+    registered = dict(kind.entries)
+
+    plugins.register_packets(agent_plugins.find([folder]))
+
+    assert kind.entries == registered
+    manifest = folder / "plugin.toml"
+    manifest.write_text(manifest.read_text().replace('name = "Probe"', 'name = "Changed"'))
+    with pytest.raises(ValueError, match="is already registered"):
+        plugins.register_packets(agent_plugins.find([folder]))
 
 
 def test_packets_composing_each_other_are_refused_and_add_nothing(
@@ -286,21 +309,15 @@ def test_concurrent_first_registrations_register_each_packet_once() -> None:
 
 
 def test_a_results_row_records_each_plugin_by_its_digest(tmp_path: pathlib.Path) -> None:
-    """``setups.plugins`` names every loaded plugin with the digest of its files; a version 14 file gains the column
-    when opened for writing, its old rows reading NULL."""
-    recorded = plugins.recorded()
+    """``setups.plugins`` names every plugin the setup uses with the digest of its files; a version 14 file gains the
+    column when opened for writing, its old rows reading NULL."""
+    recorded = plugins.recorded(frozenset({"autokernel"}), "claude", "qwen38")
     assert f"autokernel:{agent_plugins.digest(agent_plugins.SHIPPED / 'autokernel')}" in recorded.split(",")
     path = tmp_path / "results.db"
     with contextlib.closing(results_db.open_db(path)) as conn:
-        conn.execute("ALTER TABLE setups DROP COLUMN plugins")
-        conn.execute("ALTER TABLE grades DROP COLUMN library_hash")  # a version 14 file has neither
-        conn.execute("ALTER TABLE grades DROP COLUMN agent_root")
-        conn.execute("ALTER TABLE grades DROP COLUMN agent_libs")
-        conn.execute("ALTER TABLE grades DROP COLUMN phase")
-        conn.execute("ALTER TABLE grades DROP COLUMN library")
-        conn.execute("PRAGMA user_version = 14")
         conn.execute("INSERT INTO setups (setup, language, device, harness) VALUES ('old', 'c', 'cpu', 'claude')")
         conn.commit()
+    results_seed.as_version(path, 14)
     with contextlib.closing(results_db.open_db(path)) as conn:
         results_db.ensure_setup(conn, results_db.Setup("new", "c", "cpu", plugins=recorded))
         conn.commit()
@@ -345,7 +362,8 @@ def test_a_post_route_answers_its_own_episode_only(
 
     def count(judge: routes.Judge, request: routes.RouteRequest) -> None:
         state = counts.get(request.episode_id)
-        state[0] += 1
+        with judge.client_left() as gone:  # watched while the route works; this client is still waiting
+            state[0] += not gone.is_set()
         judge.reply(HTTPStatus.OK, JudgeError(error=f"{request.episode_id}:{state[0]}:{request.body.get('step')}"))
 
     monkeypatch.setitem(service.ROUTES, "probe_count", routes.Route(count, frozenset({HTTPMethod.POST})))
@@ -412,8 +430,9 @@ def test_the_check_command_names_every_wrong_name_and_accepts_a_good_flavor(tmp_
         'name = "typos"\n[packets.typo_packet]\nname = "Typo"\ntools = ["no_such_tool"]\nskills = ["no_such_page"]\n'
         'packets = ["no_such_packet"]\noverlays = ["no_such_overlay"]\n'
         '[flavors.good]\nname = "G"\nfull_name = "Good"\noptimizer = "hpcagent_bench_plugins.typos.opt:Good"\n'
-        'extends = ["numpy"]\n[flavors.bad]\nname = "B"\nfull_name = "Bad"\noptimizer = "no.such:Thing"\n'
-        'extends = ["numpy"]\n[ci]\noptimizers = ["ghost_column"]\nkernels = ["jacobi_1d"]\nlanguage = "cpp"\n'
+        'extends = ["dace_cpu_canon"]\n[flavors.bad]\nname = "B"\nfull_name = "Bad"\noptimizer = "no.such:Thing"\n'
+        'extends = ["numpy"]\n[flavors.unpiped]\nname = "U"\nfull_name = "Unpiped"\n'
+        'optimizer = "hpcagent_bench_plugins.typos.opt:Good"\nextends = ["numpy"]\n[ci]\noptimizers = ["ghost_column"]\nkernels = ["jacobi_1d"]\nlanguage = "cpp"\n'
     )
     done = subprocess.run(
         [sys.executable, "-m", "hpcagent_bench.plugins", "check"],
@@ -425,7 +444,8 @@ def test_the_check_command_names_every_wrong_name_and_accepts_a_good_flavor(tmp_
     )
     assert done.returncode == 1, done.stdout + done.stderr
     lines = [line for line in done.stdout.splitlines() if line.startswith("plugin 'typos': ")]
-    for name in ("no_such_tool", "no_such_page", "no_such_packet", "no_such_overlay", "no.such:Thing", "ghost_column"):
+    names = ("no_such_tool", "no_such_page", "no_such_packet", "no_such_overlay", "no.such:Thing", "ghost_column")
+    for name in (*names, "flavor 'unpiped': extends ['numpy']"):
         assert sum(name in line for line in lines) == 1, (name, done.stdout)
     assert not any("flavor 'good'" in line for line in lines)
 
@@ -464,4 +484,18 @@ if __name__ == "__main__":
         registry.REGISTRY.pop("probe_echo", None)
         with judge_factory() as make:
             test_a_post_route_answers_its_own_episode_only(make, patch)
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_plugin_packet_named_like_a_shipped_page_is_refused_and_adds_nothing(
+            pathlib.Path(tempfile.mkdtemp()), patch
+        )
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_packet_that_only_changes_the_prompt_keeps_its_key_in_a_spec(patch)
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_plugins_children_start_in_the_openmp_context_of_the_runtime_it_names(
+            pathlib.Path(tempfile.mkdtemp()), patch
+        )
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_flavor_optimizer_names_the_plugin_that_declares_it(pathlib.Path(tempfile.mkdtemp()), patch)
+    test_an_openmp_runtime_the_bench_does_not_serve_is_refused(pathlib.Path(tempfile.mkdtemp()))
+    test_concurrent_first_registrations_register_each_packet_once()
     print("ok")

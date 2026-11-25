@@ -5,7 +5,6 @@ row names its law, and a gang grades only the sweeps it can place."""
 
 import contextlib
 import dataclasses
-import json
 import pathlib
 import sqlite3
 
@@ -112,7 +111,7 @@ def test_a_recorded_submission_keeps_its_requests_and_scratch_request(judge_db: 
     record(judge_db, hip_submission())
     with contextlib.closing(sqlite3.connect(judge_db)) as conn:
         requests, workspace = conn.execute("SELECT requests, workspace_bytes FROM grades").fetchone()
-    assert (Requests.validate(json.loads(requests)), workspace) == (hip_submission().requests, "4096")
+    assert (Requests.from_recorded(requests), workspace) == (hip_submission().requests, "4096")
 
 
 def test_the_worklist_item_carries_everything_the_replay_needs(judge_db: pathlib.Path, tmp_path: pathlib.Path) -> None:
@@ -303,6 +302,15 @@ def test_a_replay_that_raises_is_an_error_row_not_a_dead_gang(
     assert rows == [("strong", "error", "RuntimeError: relay gone"), ("weak", "error", "RuntimeError: relay gone")]
 
 
+def test_a_gang_starting_beside_another_gangs_empty_db_reads_it_as_nothing_graded(tmp_path: pathlib.Path) -> None:
+    """A gang reads every shard DB at start; another gang's DB caught between its creation and its schema (752845:
+    gang 2 died on gang 3's) has graded nothing, so it adds no key instead of failing the gang."""
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "scaling-grade-3.db").touch()
+    assert scaling_grade.graded_keys(out) == set()
+
+
 def test_a_replay_that_raised_stays_owed_on_resume(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A raised replay (a transient srun or gang failure) decided nothing: the next pass replays it,
     as a final grade's raised item is."""
@@ -355,7 +363,7 @@ def test_a_layout_the_live_route_refuses_is_refused_on_replay_before_any_build(
     item = stored_item(judge_db, hip_submission(distribution={"grid": [4], "arrays": {"out": SPLIT}}))
     graded = scaling_grade.grade(item)
     assert (graded.status, graded.curves) == (GradeStatus.REFUSED, ())
-    assert "replicate 'x'" in graded.detail, graded.detail
+    assert "'x' whole on every rank" in graded.detail and "mpi.replicatable" in graded.detail, graded.detail
 
 
 def test_grade_under_run_grades_strong_and_weak_scaling_under_the_named_protocol(

@@ -10,13 +10,13 @@ import pytest
 from hpcagent_agent.driver import agent_driver
 from hpcagent_agent.tools import http_json
 
-from hpcagent_bench.cpf import bridge as cpf_bridge
-from hpcagent_bench.cpf import cache as cpf_cache
-from hpcagent_bench.cpf import prerender as cpf_prerender
-from hpcagent_bench.cpf import verify as cpf_verify
+from hpcagent_bench import fuzz
 from hpcagent_bench.categories import Language
 from hpcagent_bench.cluster import make_problems
-from hpcagent_bench.cpf.cache import HintDetail, RenderVerdict, Role, Target
+from hpcagent_bench.cpf import bridge as cpf_bridge
+from hpcagent_bench.cpf import prerender as cpf_prerender
+from hpcagent_bench.cpf import verify as cpf_verify
+from hpcagent_bench.cpf.cache import HintDetail, Target
 from hpcagent_bench.harness.envelope import Submission
 from tests.cpf_forms import publish_form
 
@@ -27,7 +27,7 @@ WORKSPACE = "8*klon*nlev + 64"
 def view_with_workspace(tmp_path: pathlib.Path, workspace_bytes: str) -> pathlib.Path:
     """A CPF cache whose :data:`KERNEL` C form records ``workspace_bytes``."""
     cache = tmp_path / "cache"
-    publish_form(cache, KERNEL, "c", source="// form\n", workspace_bytes=workspace_bytes)
+    publish_form(cache, KERNEL, "c", source="// form\n", workspace_bytes=workspace_bytes, verified=True)
     return cache
 
 
@@ -44,6 +44,14 @@ def test_the_size_is_spelled_over_the_binding_names() -> None:
     """The SDFG speaks the emitted spelling (``gamma_`` for a manifest ``gamma``, a sympy name); the judge binds the manifest's."""
     binding = scalar_binding("N", "gamma")
     assert cpf_bridge.binding_workspace_bytes("8*N*gamma_ + 64", binding, {"gamma": "gamma_"}) == "8*N*gamma + 64"
+
+
+def test_an_integer_square_root_size_is_spelled_and_evaluated_exactly() -> None:
+    """guarded_dep_sqrt_split sizes a workspace by DaCe's int_sqrt; the judge evaluates the size the bridge spells."""
+    spelled = cpf_bridge.binding_workspace_bytes("8*int_sqrt(N - 1) + 8", scalar_binding("N"), {})
+    assert spelled == "8 * isqrt(N - 1) + 8"
+    assert [fuzz.eval_int(spelled, {"N": n}) for n in (1, 2, 17, 10**12 + 1)] == [8, 16, 40, 8 * 10**6 + 8]
+    assert fuzz.eval_int("isqrt(N - 2)", {"N": 1}) == -1
 
 
 def test_a_form_without_a_workspace_requests_none() -> None:

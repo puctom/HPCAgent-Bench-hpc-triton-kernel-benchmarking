@@ -53,7 +53,9 @@ SETUP="${SETUP:?the env file must set SETUP}"
 PROBLEMS="${PROBLEMS_FILE:?the env file must set PROBLEMS_FILE}"
 LANG_="${LANGUAGE:-c}"
 # materialize_shared.sh stages signatures and drop-ins in the setup's language, from a view of its target
-case "${LANG_}" in hip|cuda) CPF_TARGET=gpu ;; *) CPF_TARGET=cpu ;; esac
+# submit.sh's device rule: an offload setup or a GPU language reads its target's gpu view.
+CPF_TARGET=cpu
+[[ -z "${HPCAGENT_BENCH_OFFLOAD:-}" && ! "${LANG_}" =~ ^(hip|cuda|triton|triton-device)$ ]] || CPF_TARGET=gpu
 export AGENT_LANGUAGE="${LANG_}" CPF_TARGET
 # PROBLEMS_FILE is written as a bare name, relative to experiments/. Every container step below runs
 # with the EDF's workdir instead, so resolve it HERE -- once -- rather than letting each step guess.
@@ -135,11 +137,10 @@ if [[ "${CONTAINER_RUNTIME}" == ce ]]; then
     # shellcheck source=../../helpers/scripts/site_env.sh
     [[ -n "${EDF_PATH:-}" ]] || . "${REPO}/helpers/scripts/site_env.sh"
     if [[ "${CE_EDF}" != *.toml ]]; then
-        _edf_dir="${CE_EDF:-${EDF_PATH:?helpers/scripts/site_env.sh exports it}}"
-        _edf_dir="${_edf_dir%%:*}"
         prepare_edf="${JUDGE_CE_ENV:-${AGENT_CE_ENV:-${AMD_CE_ENV:-}}}"
         [[ -n "${prepare_edf}" ]] || { echo "FATAL: prepare_job.sh: JUDGE_CE_ENV, AGENT_CE_ENV and AMD_CE_ENV are unset; the EDF name carries the hardware" >&2; exit 2; }
-        CE_EDF="${_edf_dir}/${prepare_edf}.toml"
+        # A CE_EDF that names no .toml is the directory list searched instead of EDF_PATH.
+        CE_EDF="$(EDF_PATH="${CE_EDF:-${EDF_PATH:-}}" edf_file "${prepare_edf}")" || exit 2
     fi
     [[ -f "${CE_EDF}" ]] || { echo "FATAL: prepare_job.sh: no EDF at ${CE_EDF}" >&2; exit 2; }
     # A registered judge EDF mounts the checkout install_edfs.sh ran from as the package (/opt/hpcagent-bench); every
@@ -156,8 +157,11 @@ fi
 # CE_STEP_EDF (an absolute .toml path) / CE_STEP_TIME pick another image or wall-time for one step (the torch warm below).
 container_step() {
     local -a step=(--nodes=1 --ntasks=1 --time="${CE_STEP_TIME:-00:30:00}" --mem=0 --cpus-per-task=32 --hint=nomultithread)
+    # An umbrella instance (HPCAGENT_BENCH_RUN_ID) prepares on its own first node, never on another instance's.
+    [[ -z "${HPCAGENT_BENCH_RUN_ID:-}" ]] || step+=(--nodelist="$(scontrol show hostnames "${SLURM_JOB_NODELIST}" | head -1)")
     local part="${SLURM_JOB_PARTITION:-${SBATCH_PARTITION:-}}"
-    container_wrap prepare "${CE_STEP_EDF:-${CE_EDF}}" "${BENCH_IMAGE}" ${GEN_CACHE:+"${GEN_CACHE}"} || exit 2
+    # The problems file sits in the checkout's experiments/, which a non-CE runtime mounts only when named here.
+    container_wrap prepare "${CE_STEP_EDF:-${CE_EDF}}" "${BENCH_IMAGE}" ${GEN_CACHE:+"${GEN_CACHE}"} "$(dirname -- "${PROBLEMS}")" || exit 2
     srun ${part:+--partition="${part}"} "${step[@]}" "${CONTAINER_SRUN_ARGS[@]}" "${CONTAINER_WRAP[@]}" "$@"
 }
 
@@ -245,9 +249,9 @@ for k in kernels:
         language = reference_language(spelled)
         # A hit costs a stat and a read; only a miss pays the emit. Nothing here forces a rebuild.
         before = agent.generated_cache_root()
-        # The memo is _reference_source's; emit_reference_source is not lru_cached, and calling
+        # The memo is cached_reference_source's; emit_reference_source is not lru_cached, and calling
         # .cache_clear() on it raised AttributeError for EVERY kernel, so this step filled nothing.
-        agent._reference_source.cache_clear()
+        agent.clear_reference_cache()
         key = None
         root = agent.generated_cache_root()
         if root is not None:
@@ -289,6 +293,12 @@ cpf_dropin_gate() {  # cpf_dropin_gate <cache> <language>
     absent="$("${host_python}" -m hpcagent_bench.cpf.prerender check --cache "$1" \
         --target "${CPF_TARGET}" --language "$2" --kernels "$(kernels_of "${PROBLEMS}")" \
         ${HPCAGENT_BENCH_CPF_HINTS:+--hints "${HPCAGENT_BENCH_CPF_HINTS}"} --verified)" || rc=$?
+    if (( rc == 1 )) && [[ "$("${host_python}" -c 'from hpcagent_bench import config; print(config.current().cpf.verified_only)')" == True ]]; then
+        # cpf.verified_only: these kernels start from the reference (materialize_shared.sh), and the run records it.
+        echo "  cpf-src: $(grep -c . <<<"${absent}") of ${n_kernels} kernels have no verified form and start from the reference (${2}):"
+        sed 's/^/    /' <<<"${absent}"
+        return 0
+    fi
     if (( rc != 0 )); then
         echo "FATAL: this setup's CPF cache ${1} cannot serve every kernel's cpf-src form verified (check exit ${rc})." >&2
         echo "  Prepare them first: hpcagent-bench job submit hpcagent_bench/cluster/prepare.sbatch <problems> ${LANG_} --steps cpf" >&2

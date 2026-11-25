@@ -91,7 +91,8 @@ def test_compile_failure_status_carries_the_compiler_error(monkeypatch: pytest.M
     real = subprocess.run
 
     def fake(cmd: list, *a: object, **k: object) -> subprocess.CompletedProcess:
-        if cmd and cmd[0] in ("gcc", "g++", "gfortran"):
+        # The driver is resolved (a path, or gcc-<major>), so match its program name
+        if cmd and pathlib.Path(str(cmd[0])).name.split("-")[0] in ("gcc", "g++", "gfortran"):
             return _proc(stderr="prog.c:3:1: error: unknown type name 'nope'")
         return real(cmd, *a, **k)
 
@@ -248,3 +249,5 @@ if __name__ == "__main__":
     test_a_probe_line_prints_only_what_the_child_set_and_reads_back_equal()
     test_a_probe_verdict_keeps_the_spelling_the_ratchet_keys_on()
     test_a_probe_line_with_an_unknown_verdict_or_field_is_refused()
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_promoted_output_buffer_carries_the_dtype_the_sdfg_declares(patch, pathlib.Path(tempfile.mkdtemp()))

@@ -25,10 +25,10 @@ docs in the same commit (see [Documentation](#documentation)).
 ## Development Setup
 
 Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). Every framework extra includes the dev tools (the
-`dev` extra); `uv.lock` pins every dependency, dace at the spcl/dace@extended commit `[tool.uv.sources]` names:
+`dev` extra); `uv.lock` pins every dependency, DaCe extended as the PyPI release `dace-extended`:
 
 ```sh
-uv sync --extra cpu                        # --extra nvgpu / --extra amdgpu on a GPU host
+uv sync --extra cpu --extra gym            # --extra nvgpu / --extra amdgpu on a GPU host
 . .venv/bin/activate
 pre-commit install
 ```
@@ -36,7 +36,7 @@ pre-commit install
 To develop against a dace checkout of your own, change the `dace` line of `[tool.uv.sources]` in your working copy to
 `dace = { path = "/path/to/dace", editable = true }` and `uv sync --extra cpu` (without `--frozen`, since the lock names
 the pin). That is a local edit: do not commit it or the `uv.lock` it rewrites (`git checkout pyproject.toml uv.lock`
-restores both). After changing a dependency, run `uv lock` and commit `uv.lock` with it; `helpers/scripts/pins.sh --bump` moves the dace and relayout pins to the spcl/dace@extended and relayout@main heads and relocks both.
+restores both). After changing a dependency, run `uv lock` and commit `uv.lock` with it; `helpers/scripts/pins.sh --bump` raises the `dace-extended` and `dace-relayout` lower bounds to their newest PyPI releases and relocks them (pip and uv install the same releases), and moves the user plugins to their newest `vX.Y.Z` tags. `helpers/scripts/pins.sh --release` first cuts the patch releases: DaCe extended (`helpers/scripts/dace_extended_release.sh`: the spcl/dace@extended head, once every spcl/dace workflow passed on it, as the next `dace-extended` release from the ThrudPrimrose/dace fork) and each library (its `helpers/release_patch.sh`: tag, GitHub release, PyPI upload with `TWINE_USER` and `TWINE_TOKEN`). A patch release of the bench itself (vX.Y.Z to vX.Y.(Z+1)) is `helpers/scripts/release_patch.sh`: the first run does `pins.sh --release` and pushes the moved pins; once CI on them is green, `helpers/scripts/release_patch.sh --skip-libraries` bumps the versions, tags, uploads both packages and creates the GitHub release.
 
 On a cluster, source `hpcagent_bench/cluster/env.sh`: it loads the site layer, names the host interpreter
 (`HPCAGENT_BENCH_HOST_PYTHON`) and sets `PYTHONHASHSEED=0` ([docs/configuration.md](docs/configuration.md)).
@@ -75,18 +75,24 @@ helpers/scripts/run_tests.sh -q -n 4 tests/test_opt_reports.py            # same
 user-facing path on a CPU host, no GPU and no Slurm, in under 5 minutes. The login node runs it and targeted
 selections only (at most `-n 4`). Anything that compiles many kernels, and the
 full suite, runs on a compute node inside the judge image (its gcc 16 accepts `-std=c23`; about 720 translator
-cases fail outside it for that reason alone), with the checkout mounted as the image's EDF does:
+cases fail outside it for that reason alone), with the checkout mounted as the image's EDF does. On a host whose
+BLAS, MPI and the compilers come from the image; the login node has no BLAS, so a test that builds C
+against BLAS fails there. On a host whose toolchain libraries live outside `/usr`, `/opt` and `LD_LIBRARY_PATH` (a spack tree), export
+`HPCAGENT_BENCH_GRADING_LIBRARY_ROOTS=<tree>` or honest grades fail the library audit (docs/anti_cheat.md section 14):
 
 ```sh
-srun --partition=<partition> --environment=hpcagent-bench-judge-mi300-latest helpers/scripts/run_tests.sh -n 64
+srun --partition=<partition> --environment=hpcagent-bench-judge-mi300-latest helpers/scripts/run_tests.sh -n 16 --dist loadgroup
 ```
+
+Sixteen workers, grouped as CI groups them: a worker grades with every core of the node, and at `-n 64` one MI300A
+node ran out of host memory (each JAX or CuPy worker maps the APU's memory) and timed MPI launches out.
 
 That EDF mounts the checkout it was installed from. A worktree or another checkout runs its own tree as a batch job,
 the EDF's package mount pointed at the submitting checkout:
 
 ```sh
 JUDGE_EDF=~/.edf/hpcagent-bench-judge-mi300-latest.toml sbatch -p <partition> -A <account> \
-    helpers/scripts/run_tests.sbatch -n 64 -rfEs tests/
+    helpers/scripts/run_tests.sbatch -n 16 --dist loadgroup -rfEs tests/
 ```
 
 **`-m sealed`.** The judge grades agent code in a child that unshares a user, mount and pid

@@ -28,8 +28,8 @@ from hpcagent_bench.translators.numpyto_common.lowering.signature import ArrayUs
 from hpcagent_bench.translators.numpyto_common.naming import entry_symbol
 
 __all__ = [
-    "CXX_COMPLEX_TYPE",
     "ABI_TAG",
+    "CXX_COMPLEX_TYPE",
     "DEFAULT_FLOAT_DTYPE",
     "DEFAULT_SYMBOL_DTYPE",
     "INDEX_BASE",
@@ -37,6 +37,7 @@ __all__ = [
     "PHANTOM_ARG_NAMES",
     "RESERVED_ARG_NAMES",
     "RESTRICT_KEYWORD",
+    "WIDEST_FIRST",
     "WORKSPACE_DOCUMENT",
     "WORKSPACE_DTYPE",
     "WORKSPACE_NAME",
@@ -57,7 +58,9 @@ __all__ = [
     "index_base",
     "lang_type",
     "layout_scalar_names",
+    "own_datatype",
     "physical_names",
+    "precision_override",
     "restrict_kw",
     "sparse_format",
     "workspace_c_params",
@@ -276,14 +279,17 @@ class Binding:
     #: The default symbol the harness binds against (the C leg).
     @property
     def symbol(self) -> str:
+        """The C symbol, or ``<kernel>_fp64`` if none is named."""
         return self.symbols.get(Language.C, f"{self.kernel}_fp64")
 
     @property
     def pointers(self) -> tuple[Arg, ...]:
+        """The pointer arguments."""
         return tuple(a for a in self.args if a.kind == "ptr")
 
     @property
     def scalars(self) -> tuple[Arg, ...]:
+        """The scalar arguments."""
         return tuple(a for a in self.args if a.kind == "scalar")
 
     def document(self) -> BindingDocument:
@@ -405,7 +411,49 @@ def graded_datatype(spec: BenchSpec, configured: str) -> str:
     precisions = tuple(spec.allowed_precisions or ())
     if declares_storage_precision(precisions):
         return str(precisions[0])
-    return track_datatype(spec.track, precisions) or configured
+    by_track = track_datatype(spec.track, precisions)
+    if by_track:
+        return by_track
+    return own_datatype(precisions, configured)
+
+
+#: The order a kernel's own precision is picked in when the configured one is not among its ``allowed_precisions``.
+WIDEST_FIRST: tuple[str, ...] = ("fp64", "fp32", "fp16", "bf16", "fp8_e4m3", "fp8_e5m2")
+
+
+def own_datatype(precisions: tuple[str, ...], configured: str) -> str:
+    """``configured`` when ``precisions`` (a kernel's ``allowed_precisions``) allow it or are empty, else the widest
+    precision they allow, in the datatype spelling (``float64``): an fp64-only kernel (``channel_flow``) keeps its
+    fp64 problem under ``service.datatype: float32`` (F25; before, it silently ran at fp32)."""
+    from hpcagent_bench.precision import DATATYPE_ALIAS, precision_from_datatype
+
+    if not precisions:
+        return configured
+    try:
+        wanted = precision_from_datatype(configured).value
+    except ValueError:
+        return configured
+    if wanted in precisions:
+        return configured
+    widest = next((p for p in WIDEST_FIRST if p in precisions), precisions[0])
+    spelled = {value: key for key, value in DATATYPE_ALIAS.items() if key in ("float64", "float32", "float16")}
+    return spelled.get(widest, widest)
+
+
+def precision_override(spec: BenchSpec, configured: str) -> str:
+    """The datatype a user's ``grading.precision_override_kernels`` entry grades ``spec`` at, or ``""``.
+
+    Set only when the kernel is listed and ``configured`` is a precision its ``allowed_precisions`` leave out (F25:
+    ``channel_flow`` and ``gmres`` are fp64-only). The problem stays the kernel's own (:func:`graded_datatype`: fp64
+    data, baseline and oracle); the grade takes ``configured``'s band, raised by the kernel's conditioning floors, and
+    its accumulation eps (:func:`hpcagent_bench.harness.scoring.score`), and records the override on the grade."""
+    from hpcagent_bench import config
+
+    if spec.short_name not in config.current().grading.precision_override_kernels:
+        return ""
+    if graded_datatype(spec, configured) == configured:
+        return ""
+    return configured
 
 
 def scalar_dtype(spec: BenchSpec, name: str) -> str:
@@ -458,10 +506,14 @@ def reference_writes(relative_path: str, module_name: str, func_name: str) -> fr
                     continue
                 callee = call.func.id
                 for pname, arg in zip(params[callee], call.args, strict=False):
-                    if pname in written[callee] and isinstance(arg, ast.Name) and arg.id in params[name]:
-                        if arg.id not in written[name]:
-                            written[name].add(arg.id)
-                            grew = True
+                    if (
+                        pname in written[callee]
+                        and isinstance(arg, ast.Name)
+                        and arg.id in params[name]
+                        and arg.id not in written[name]
+                    ):
+                        written[name].add(arg.id)
+                        grew = True
         if not grew:
             break
     return frozenset(written.get(func_name, ()))

@@ -7,7 +7,6 @@ DaCe frontend can wedge); this module is both parent (:func:`render_kernel`) and
 import argparse
 import ast
 import contextlib
-import functools
 import os
 import pathlib
 import re
@@ -22,9 +21,9 @@ from typing import TYPE_CHECKING, NamedTuple
 import pydantic
 
 from hpcagent_bench import array_facts, config, framework_cache, languages, paths, phase_clock
+from hpcagent_bench.categories import Language
 from hpcagent_bench.cpf import cache as cpf_cache
 from hpcagent_bench.cpf import canonical as cpf_canonical
-from hpcagent_bench.categories import Language, Track
 from hpcagent_bench.cpf.cache import DEFAULT_HINTS, LANGUAGE_EXT, HintDetail, RenderVerdict, Role, Target
 from hpcagent_bench.cpf.canonical import (
     canonicalize_for,
@@ -53,14 +52,15 @@ __all__ = [
     "GPU_CODEGEN",
     "RENDER_TIMEOUT_KEY",
     "CanonicalOutcome",
-    "FormKeys",
     "ChildRun",
+    "FormKeys",
     "PythonIntegerForm",
     "RenderOutcome",
     "RenderPlan",
     "RenderRecord",
     "RenderedForm",
     "abi_parameters",
+    "bind_derived_symbols",
     "bind_pinned_config",
     "child_lines",
     "clean_form",
@@ -72,7 +72,9 @@ __all__ = [
     "exact_abi_signature",
     "force_abi_symbols",
     "form_keys",
+    "generated_literal",
     "generated_renames",
+    "generated_symbol_defs",
     "gpu_codegen_pinned",
     "main",
     "mirror_chain",
@@ -110,20 +112,50 @@ def render_timeout_s() -> float:
     return config.current().timeouts.cpf_render_s
 
 
-def generated_renames(path: pathlib.Path) -> dict[str, str]:
-    """``{manifest name: emitted name}`` the dace emitter recorded for respelled arguments (``field`` ->
-    ``__field``)."""
+def generated_literal(path: pathlib.Path, name: str) -> object:
+    """The literal the dace emitter assigned to module-level ``name`` in ``path``, or ``None``."""
     if not path.is_file():
-        return {}
+        return None
     for node in ast.parse(path.read_text()).body:
         if (
             isinstance(node, ast.Assign)
             and len(node.targets) == 1
             and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id == "__hpcagent_bench_renames__"
+            and node.targets[0].id == name
         ):
             return ast.literal_eval(node.value)
-    return {}
+    return None
+
+
+def generated_renames(path: pathlib.Path) -> dict[str, str]:
+    """``{manifest name: emitted name}`` the dace emitter recorded for respelled arguments (``field`` ->
+    ``__field``)."""
+    renames = generated_literal(path, "__hpcagent_bench_renames__")
+    return renames if isinstance(renames, dict) else {}
+
+
+def generated_symbol_defs(path: pathlib.Path) -> list[tuple[str, str]]:
+    """``[(symbol, recipe)]`` the dace emitter recorded for a size the body computes (gmres's ``m = min(100, N)``),
+    each recipe over the entry's arguments and the symbols before it, in the emitted spelling."""
+    recipes = generated_literal(path, "__hpcagent_bench_symbol_defs__")
+    return [(str(name), str(recipe)) for name, recipe in recipes] if isinstance(recipes, list) else []
+
+
+def bind_derived_symbols(sdfg: "SDFG", recipes: Sequence[tuple[str, str]], abi: Sequence[str]) -> tuple[str, ...]:
+    """Substitute every derived size symbol the native ABI has no slot for by its recipe, so the entry computes it
+    from the arguments it does take (the recipes in reverse: a later one may name an earlier symbol).
+
+    :returns: the symbols substituted.
+    """
+    bound = []
+    for name, recipe in reversed(recipes):
+        if name in abi:
+            continue
+        sdfg.replace_dict({name: f"({recipe})"})
+        if name in sdfg.symbols:
+            sdfg.remove_symbol(name)
+        bound.append(name)
+    return tuple(reversed(bound))
 
 
 def returned_slots(path: pathlib.Path, entry: str) -> tuple[str | None, ...]:
@@ -511,14 +543,17 @@ class RenderedForm(NamedTuple):
 
     @property
     def binding_name(self) -> str:
+        """The file name of the form's binding."""
         return f"{pathlib.Path(self.name).stem}_binding.json"
 
     @property
     def device_name(self) -> str:
+        """The file name of the form's device half."""
         return f"{pathlib.Path(self.name).stem}.{LANGUAGE_EXT[self.device_dialect]}"
 
     @property
     def sdfg_name(self) -> str:
+        """The file name of the form's SDFG."""
         return f"{pathlib.Path(self.name).stem}.sdfgz"
 
     def artefacts(self) -> tuple[tuple[Role, str, bytes], ...]:
@@ -540,8 +575,7 @@ def render_canonical(
     """Step 4 on a canonical SDFG, copied first so one parse serves every language.
 
     The entry takes the canonical native symbol and the ABI order (kernel args, then the workspace pair); a mismatch
-    surfaces as a refusal, never as shifted arguments. ``hints`` is passed only when not :data:`DEFAULT_HINTS` (an
-    older dace lacks the parameter)."""
+    surfaces as a refusal, never as shifted arguments. ``hints`` is passed only when not :data:`DEFAULT_HINTS`."""
     import copy
 
     from dace.codegen.cpf import EntrySignature, compile_check, dialect_for, render
@@ -553,6 +587,7 @@ def render_canonical(
     renames = generated_renames(impl)
     emitted_args = [renames.get(arg.name, arg.name) for arg in native.args]
     abi_args = [*emitted_args, WORKSPACE_NAME, WORKSPACE_SIZE_NAME]
+    bind_derived_symbols(sdfg, generated_symbol_defs(impl), abi_args)
     bind_pinned_config(sdfg, spec.pinned_config)
     outputs = [renames.get(name, name) for name in spec.output_args]
     drop_returned_arguments(sdfg, abi_args, outputs, returned_slots(impl, spec.func_name))
@@ -564,11 +599,13 @@ def render_canonical(
     emitted = cpf_cache.served_dialect(target, language)
     try:
         signature = EntrySignature(abi_args, workspace=WORKSPACE_NAME, workspace_size=WORKSPACE_SIZE_NAME)
+        # A CPU form is served in DaCe's LLM-friendly spelling (short generated names, unreachable statics dropped);
+        # DaCe respells host units only, so a GPU form keeps its names.
+        options: dict[str, object] = {"llm_friendly": target is Target.CPU}
+        if hints is not DEFAULT_HINTS:
+            options["hints"] = hints.text
         with gpu_codegen_pinned(target):
-            if hints is DEFAULT_HINTS:
-                rendering = render(sdfg, language=emitted, signature=signature, check_compiles=False)
-            else:
-                rendering = render(sdfg, language=emitted, signature=signature, check_compiles=False, hints=hints.text)  # pyright: ignore[reportCallIssue] -- hints= is newer than some dace pins; only a non-default detail needs it
+            rendering = render(sdfg, language=emitted, signature=signature, check_compiles=False, **options)  # pyright: ignore[reportArgumentType] -- render's keywords are typed one by one
         code = exact_abi_signature(
             rendering.code, native.symbol, abi_parameters(native, emitted), {v: k for k, v in renames.items()}
         )
@@ -610,19 +647,22 @@ def compressed_sdfg(sdfg: "SDFG") -> bytes:
 
 #: dace's integer helpers as the judge's evaluator (:func:`hpcagent_bench.fuzz.safe_eval`) spells them: ``ipow`` is
 #: ``**``, ``int_floor`` is ``//``, ``int_ceil(a, b)`` is ``-(-a // b)``, ``Min``/``Max`` are ``min``/``max``.
-DACE_INTEGER_HELPERS = frozenset({"ipow", "int_floor", "int_ceil", "Min", "Max"})
+DACE_INTEGER_HELPERS = frozenset({"ipow", "int_floor", "int_ceil", "int_sqrt", "Min", "Max"})
 
 
 class PythonIntegerForm(ast.NodeTransformer):
     """Rewrites the :data:`DACE_INTEGER_HELPERS` calls of a size expression into Python operators."""
 
     def visit_Call(self, node: ast.Call) -> ast.expr:
+        """Rewrite a DaCe integer helper call as its Python integer equivalent."""
         self.generic_visit(node)
         name = node.func.id if isinstance(node.func, ast.Name) else ""
         if name not in DACE_INTEGER_HELPERS:
             return node
         if name in ("Min", "Max"):
             return ast.Call(func=ast.Name(id=name.lower(), ctx=ast.Load()), args=node.args, keywords=[])
+        if name == "int_sqrt":
+            return ast.Call(func=ast.Name(id="isqrt", ctx=ast.Load()), args=node.args, keywords=[])
         if len(node.args) != 2 or node.keywords:
             return node  # not the two-operand helper: left as it is, for the caller's evaluation to report
         left, right = node.args
@@ -799,6 +839,7 @@ def render_options(
         "precision": fptype_tag(precision),
         "target": target.text,
         "hints": hints.text,
+        "llm_friendly": target is Target.CPU,
         "bridge": framework_cache.bench_tree_fingerprint(),
         "dace_env": cpf_canonical.dace_environment(),
         "entry": native.symbol,

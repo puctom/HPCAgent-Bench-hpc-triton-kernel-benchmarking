@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from hpcagent_bench import config, osinfo
+from hpcagent_bench import config, languages, osinfo
 from hpcagent_bench.anticheat import Context, Effect, Finding, Judgement, judge
 from hpcagent_bench.categories import Baseline, Language, Preset, SourceMode
 from hpcagent_bench.config import Statistic
@@ -74,6 +74,31 @@ def test_connect_creates_the_current_schema(tmp_path: pathlib.Path) -> None:
         conn.close()
 
 
+def test_the_setup_switches_are_stamped_in_their_grade_columns() -> None:
+    """``service.score_info`` and the fp checks of ``grading.fp_checks`` are recorded in the grade row as 1 / 0 in the
+    ``grades`` columns of those names, and each check it ran as ``fp:<key>`` in ``grades.gates``."""
+    task = Task("gemm", SourceMode.RESTRICTED, Language.C)
+    switches = {"score_info", "relative_atol", "strict_small"}
+    assert switches <= set(results_db.column_defaults("grades"))
+    with (
+        config.overridden("service.score_info", True),
+        config.overridden("grading.fp_checks.enabled", ("relative_atol", "strict_small_l2")),
+    ):
+        stamp = recording.stamp_values(task, Preset.S, "float64", None)
+    assert '"fp:relative_atol"' in str(stamp["gates"]) and '"fp:strict_small_sign"' not in str(stamp["gates"])
+    assert {name: stamp[name] for name in sorted(switches)} == {"relative_atol": 1, "score_info": 1, "strict_small": 1}
+    assert (stamp["strict_small_sign_margin"], stamp["strict_small_l2_factor"]) == (None, 1.0)
+    with config.overridden("grading.fp_checks.enabled", ("strict_small_l2", "strict_small_sign")):
+        assert recording.stamp_values(task, Preset.S, "float64", None)["strict_small_sign_margin"] == 10.0
+    with config.overridden("grading.fp_checks.enabled", ()):
+        stamp = recording.stamp_values(task, Preset.S, "float64", None)
+    assert (stamp["strict_small"], stamp["strict_small_sign_margin"], stamp["strict_small_l2_factor"]) == (
+        0,
+        None,
+        None,
+    )
+
+
 def test_the_host_override_wins_over_slurm(monkeypatch: pytest.MonkeyPatch) -> None:
     """``$HPCAGENT_BENCH_HOST`` is an explicit override -- a user who sets it means it -- so it wins
     even when ``$SLURMD_NODENAME`` is also set. The resolution order is ``osinfo.node_name``'s
@@ -81,6 +106,37 @@ def test_the_host_override_wins_over_slurm(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("HPCAGENT_BENCH_HOST", "override-name")
     monkeypatch.setenv("SLURMD_NODENAME", "nid005")
     assert osinfo.node_name() == "override-name"
+
+
+def test_every_grade_row_names_the_node_it_ran_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A /score or /submit row recorded node '' (only its final row named one), so two nodes of one model could not
+    be told apart on those rows."""
+    monkeypatch.setenv("HPCAGENT_BENCH_HOST", "ault18")
+    stamp = recording.stamp_values(Task("gemm", SourceMode.RESTRICTED, Language.C), Preset.S, "float64", None)
+    assert stamp["node"] == "ault18"
+
+
+def test_a_grade_row_records_the_image_gpu_dace_compilers_and_a_dirty_checkout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A row named its commit and CPU only: the image, the GPU, dace, the compilers and an uncommitted checkout
+    were not recorded, so a grade could not be rebuilt from its row."""
+    monkeypatch.setenv("HPCAGENT_BENCH_IMAGE_SHA", "ab" * 32)
+    monkeypatch.setenv("HPCAGENT_BENCH_GPU", "AMD Instinct MI300A")
+    monkeypatch.setenv(recording.SNAPSHOT_COMMIT_ENV, "0123456789ab")
+    monkeypatch.setattr(languages, "compiler_version", lambda compiler: f"{compiler} (GCC) 15.1.0")
+    osinfo.gpu_model.cache_clear()
+    score = correct_score(build_commands=("ccache /usr/bin/gcc -O3 -c k.c -o k.o", "/usr/bin/gcc -shared k.o -o k.so"))
+    try:
+        stamp = recording.stamp_values(Task("gemm", SourceMode.RESTRICTED, Language.C), Preset.S, "float64", score)
+    finally:
+        osinfo.gpu_model.cache_clear()
+    assert stamp["image_digest"] == "ab" * 32
+    assert stamp["gpu"] == "AMD Instinct MI300A"
+    assert stamp["commit_dirty"] is None  # a job snapshot's commit: no checkout to ask
+    assert json.loads(str(stamp["compilers"])) == {"/usr/bin/gcc": "/usr/bin/gcc (GCC) 15.1.0"}
+    assert recording.compilers_json(correct_score(build_commands=("numba 0.61.2",))) is None  # versions, not commands
+    assert {"commit_dirty", "image_digest", "gpu", "dace_commit", "compilers"} <= set(
+        results_db.column_defaults("grades")
+    )
 
 
 def test_correct_and_verified_writes_a_leaderboard_row(tmp_path: pathlib.Path) -> None:
@@ -521,6 +577,14 @@ def test_a_scored_call_carries_its_grading_protocol_and_baseline_policy(tmp_path
     record_one_call(db, RunStatus.SCORE_ERROR, score=None)
     got = [(r["grading_protocol"], r["baseline_policy"]) for r in calls(db)]
     assert got == [("sealed-nonce-v1+host-monotonic", "single-v1:c"), ("", "")]
+
+
+def test_a_grade_under_a_precision_override_records_the_precision(tmp_path: pathlib.Path) -> None:
+    """``grading.precision_override_kernels`` moves a grade's band, so its row says so; '' is the kernel's own."""
+    db = str(tmp_path / "r.db")
+    record_one_call(db, RunStatus.OK, score=correct_score(precision_override="fp32"))
+    record_one_call(db, RunStatus.OK, score=correct_score())
+    assert [r["precision_override"] for r in calls(db)] == ["fp32", ""]
 
 
 def test_a_failed_score_grade_is_logged_as_a_call(tmp_path: pathlib.Path) -> None:

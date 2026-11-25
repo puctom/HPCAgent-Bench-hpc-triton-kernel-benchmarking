@@ -59,6 +59,9 @@ def launch(
     key.chmod(key_mode)
     for repo in ("Qwen--Qwen3.8-27B", "Qwen--Qwen3.8-27B-FP8"):
         (tmp_path / "hf" / "hub" / f"models--{repo}").mkdir(parents=True, exist_ok=True)
+    # An empty site layer: the checkout's own experiments/site.env, where one exists, would set the knobs under test.
+    site = tmp_path / "site.env"
+    site.write_text("", encoding="utf-8")
     env = {
         "PATH": f"{stub}:/usr/bin:/bin",
         "HOME": str(tmp_path),
@@ -71,6 +74,7 @@ def launch(
         "DRY_RUN": "1",
         "HSN0_LINE": HSN0_LINE,
         "HPCAGENT_BENCH_BIND_IFACE": "hsn0",
+        "HPCAGENT_BENCH_SITE_ENV": str(site),
         **({} if preset is None else {"PRESET": preset}),
         **extra,
     }
@@ -109,6 +113,22 @@ def test_the_launcher_refuses_to_start_without_a_preset(tmp_path: pathlib.Path) 
     done = launch(tmp_path, None)
     assert done.returncode == 2
     assert "PRESET must be mi300 or mi200" in done.stderr
+    assert_untouched(tmp_path, done)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("SERVED_MODEL", "VLLM_SERVED_MODEL"),
+        ("MODEL_REPO", "VLLM_MODEL"),
+        ("READY_TIMEOUT", "VLLM_READY_TIMEOUT_SECONDS"),
+    ],
+)
+def test_the_launcher_refuses_a_renamed_knob(tmp_path: pathlib.Path, old: str, new: str) -> None:
+    """An invocation that still sets an old name fails instead of serving the default it no longer overrides."""
+    done = launch(tmp_path, "mi300", **{old: "x"})
+    assert done.returncode == 2
+    assert f"{old} is renamed {new}" in done.stderr
     assert_untouched(tmp_path, done)
 
 
@@ -214,7 +234,7 @@ def test_the_mi300_preset_refuses_a_leg_wider_than_its_four_gpus(tmp_path: pathl
     assert_untouched(tmp_path, done)
 
 
-def test_the_mi300_preset_serves_the_qwen38_experiment_flags_on_fp8_weights_with_aiter(tmp_path: pathlib.Path) -> None:
+def test_the_mi300_preset_serves_the_qwen38_experiment_flags_on_bf16_weights_with_aiter(tmp_path: pathlib.Path) -> None:
     done = launch(tmp_path, "mi300")
     assert done.returncode == 0, done.stderr
     (argv,) = argv_lines(done.stdout)
@@ -360,7 +380,7 @@ def test_alps_serve_mode_deletes_endpoint_json_with_the_secrets_when_the_job_exi
 
 
 def test_alps_serve_mode_refuses_a_served_model_that_would_break_endpoint_json(tmp_path: pathlib.Path) -> None:
-    done = launch(tmp_path, "mi300", ACCESS="alps", MODE="serve", SERVED_MODEL='qwen"38')
+    done = launch(tmp_path, "mi300", ACCESS="alps", MODE="serve", VLLM_SERVED_MODEL='qwen"38')
     assert done.returncode == 2
     assert "may not contain a quote or a backslash" in done.stderr
     assert_untouched(tmp_path, done)

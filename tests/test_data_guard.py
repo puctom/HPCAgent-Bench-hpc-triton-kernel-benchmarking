@@ -1,14 +1,22 @@
 # Copyright 2026 ETH Zurich and the HPCAgent-Bench authors.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""data_guard: no output may overlap a source."""
+"""data_guard: no output may overlap a source, and a finished job's graded record resists removal."""
 
+import contextlib
+import hashlib
+import os
 import pathlib
+import subprocess
+import sys
+import tarfile
+from collections.abc import Iterator
 
 import pytest
 
+from hpcagent_bench import run_layout
+from hpcagent_bench.harness import results_db
 from hpcagent_bench.results import data_guard
 from hpcagent_bench.results import extract as observations_extract
-from hpcagent_bench.harness import results_db
 from tests.fresh_module import fresh
 
 
@@ -170,3 +178,150 @@ def test_merge_results_refuses_to_overwrite_a_shard(tmp_path: pathlib.Path) -> N
     with pytest.raises(SystemExit, match="one of the shards"):
         module.merge(tmp_path, shard)
     assert shard.is_file()
+
+
+@pytest.fixture
+def finished_job(tmp_path: pathlib.Path) -> Iterator[pathlib.Path]:
+    """A finished job's run directory: a WAL judge shard holding a graded source, its deferred queue, an agent's
+    library in the shared folder, the merged ``results.db`` and an episode's transcript; given back its write bits after
+    the test, so the temporary directory can be removed."""
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file modes")
+    run = tmp_path / "camp" / "123"
+    shard = run / "judge" / "rank-0" / "hpcagent_bench0.db"
+    shard.parent.mkdir(parents=True)
+    with contextlib.closing(results_db.open_db(shard)) as conn:
+        results_db.ensure_setup(conn, results_db.Setup("s", "c", "cpu"))
+        episode = results_db.ensure_episode(conn, "s", "s.n0.p0.w0", 123)
+        stamp = {"preset": "S", "datatype": "float64", "source_mode": "restricted", "task_hash": "test-task"}
+        grade, _ = results_db.add_grade(conn, episode, "gemm", "submit", ts_ms=1, values=stamp)
+        results_db.store_source(conn, grade, "host", "c", "the graded answer")
+        conn.commit()
+    (shard.parent / "hpcagent_bench0.deferred.jsonl").write_text("{}\n")
+    (run / "shared" / "agent-0" / "lib").mkdir(parents=True)
+    (run / "shared" / "agent-0" / "lib" / "libtuned.so").write_bytes(b"\x7fELF")
+    make_db(run / "results.db")
+    (run / "agents" / "p0").mkdir(parents=True)
+    (run / "agents" / "p0" / "claude.log").write_text("transcript")
+    yield run
+    data_guard.seal(run, writable=True)
+
+
+def record_digest(run: pathlib.Path) -> dict[str, str]:
+    """Every file of ``run``'s graded record with its bytes' hash."""
+    return {
+        p.relative_to(run).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for top in data_guard.graded_record(run)[1:]
+        for p in ([top] if top.is_file() else sorted(top.rglob("*")))
+        if p.is_file()
+    }
+
+
+def test_a_sealed_job_refuses_a_plain_rm_r_and_an_overwrite(finished_job: pathlib.Path) -> None:
+    """After the seal, ``rm -r`` of the job by its owner fails and leaves every file of the graded record (shard,
+    deferred queue, shared library, an episode's transcript, results DB) as it was, an overwrite is refused, and the
+    shard still opens read-only with its graded source."""
+    data_guard.seal(finished_job, writable=False)
+    before = record_digest(finished_job)
+    assert set(before) >= {
+        "judge/rank-0/hpcagent_bench0.db",
+        "judge/rank-0/hpcagent_bench0.deferred.jsonl",
+        "shared/agent-0/lib/libtuned.so",
+        "agents/p0/claude.log",
+        "results.db",
+    }
+
+    rm = subprocess.run(["rm", "-r", str(finished_job)], stdin=subprocess.DEVNULL, capture_output=True, check=False)
+    assert rm.returncode != 0
+    with pytest.raises(PermissionError):
+        (finished_job / "results.db").write_bytes(b"")
+
+    assert record_digest(finished_job) == before
+    with results_db.reading(finished_job / "judge" / "rank-0" / "hpcagent_bench0.db") as conn:
+        assert [row["text"] for row in conn.execute("SELECT text FROM sources")] == ["the graded answer"]
+
+
+def test_unsealed_lifts_the_seal_for_one_write_and_seals_again(finished_job: pathlib.Path) -> None:
+    """A sanctioned writer (a re-merge, ``grade-under apply``) writes through :func:`data_guard.unsealed`; the record
+    is sealed again afterwards, and a directory never sealed (a running job's) is left writable."""
+    data_guard.seal(finished_job, writable=False)
+    with data_guard.unsealed(finished_job):
+        (finished_job / "results.db").write_bytes(b"rewritten")
+    assert (finished_job / "results.db").read_bytes() == b"rewritten"
+    assert not os.access(finished_job, os.W_OK)
+    assert not os.access(finished_job / "results.db", os.W_OK)
+
+    data_guard.seal(finished_job, writable=True)
+    with data_guard.unsealed(finished_job):
+        pass
+    assert os.access(finished_job, os.W_OK)
+
+
+def test_archive_tars_the_workspaces_and_keeps_what_a_regrade_a_merge_and_an_audit_read(
+    finished_job: pathlib.Path,
+) -> None:
+    """A merged, sealed job's agent workspace and worker scratch move into one verified tar; the agent's ``lib``, a
+    library a grade names (outside ``lib``), the served task copies, the worker's own records and logs and Claude's
+    session transcripts stay, with the library digest a regrade checks unchanged; the run is sealed again. With
+    ``MERGE_FAILED`` beside the DB nothing moves."""
+    from hpcagent_bench.harness import sandbox
+
+    run = finished_job
+    agent = run / "shared" / "agent-0"
+    worker = run / "agents" / "node-0" / "problem-0-worker-0"
+    archived = {
+        agent / "gemm.c": "the last saved answer",
+        agent / "build" / "obj" / "gemm.o": "object",
+        worker / "home" / ".claude" / "file-history" / "s" / "v1": "backup",
+        worker / "home" / ".cache" / "pip" / "wheel": "cache",
+    }
+    kept = {
+        agent / "bin" / "libgraded.so": "graded library",
+        run / "shared" / "tasks" / "gemm" / "gemm_numpy.py": "served baseline",
+        worker / "tokens.json": "{}",
+        worker / "claude.log": "transcript",
+        worker / "home" / ".claude" / "projects" / "p" / "session.jsonl": "session",
+    }
+    for path, text in {**archived, **kept}.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    (agent / "latest").symlink_to("gemm.c")
+    with contextlib.closing(results_db.open_db(run / "results.db")) as conn:
+        results_db.ensure_setup(conn, results_db.Setup("s", "c", "cpu"))
+        episode = results_db.ensure_episode(conn, "s", "s.n0.p0.w0", 123)
+        stamp = {"preset": "S", "datatype": "float64", "source_mode": "restricted", "task_hash": "test-task"}
+        grade, _ = results_db.add_grade(conn, episode, "gemm", "submit", ts_ms=1, values=stamp)
+        library = f"{run_layout.DEFAULT_SHARED_DIR}/agent-0/bin/libgraded.so"
+        conn.execute("UPDATE grades SET library = ? WHERE id = ?", (library, grade))
+        conn.commit()
+    digest = sandbox.library_digest(agent)
+    (run / "MERGE_FAILED").write_text("")
+    with pytest.raises(SystemExit, match="no merged"):
+        data_guard.archive(run)
+    (run / "MERGE_FAILED").unlink()
+    data_guard.seal(run, writable=False)
+
+    assert data_guard.archive(run, dry_run=True) == data_guard.archive(run) > len(archived)
+
+    with tarfile.open(run / "workspaces.tar") as tar:
+        for path, text in archived.items():
+            member = tar.extractfile(path.relative_to(run).as_posix())
+            assert member is not None and member.read().decode() == text
+        assert tar.getmember("shared/agent-0/latest").linkname == "gemm.c"
+        assert not {"shared/agent-0/lib/libtuned.so", "shared/agent-0/bin/libgraded.so"} & set(tar.getnames())
+    assert not any(path.exists() for path in archived) and not (agent / "latest").is_symlink()
+    assert all(path.read_text() == text for path, text in kept.items())
+    assert (agent / "lib" / "libtuned.so").is_file() and sandbox.library_digest(agent) == digest
+    assert not os.access(run, os.W_OK) and not os.access(run / "workspaces.tar", os.W_OK)
+    with pytest.raises(SystemExit, match="exists"):
+        data_guard.archive(run)
+
+
+def test_archive_runs_on_the_host_under_the_jobs_container_plugin_dirs(finished_job: pathlib.Path) -> None:
+    """run_cluster.sh archives on the host with ``HPCAGENT_BENCH_PLUGIN_DIRS`` naming the image's plugin mounts, which
+    do not exist there: the archive never loads a plugin, so it never reads those manifests."""
+    env = {**os.environ, "HPCAGENT_BENCH_PLUGIN_DIRS": str(finished_job / "opt" / "hpcagent-bench-plugins" / "absent")}
+    archive = [sys.executable, "-m", "hpcagent_bench.results.data_guard", "archive", "--dry-run", str(finished_job)]
+    done = subprocess.run(archive, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    assert "entries to move" in done.stdout

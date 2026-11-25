@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """End-to-end scoring of a distributed (MPI) submission via scoring.score on a distributed task."""
 
+import contextlib
 import pathlib
 import shutil
 import types
@@ -107,15 +108,9 @@ def test_distributed_independent_verify_passes_for_reference(mpi_c: tuple[str, l
     assert not verdict.dual_oracle_applied  # the C dual-oracle does not apply to the MPI path
 
 
-def test_verify_distributed_ungradeable_tolerance_is_flagged_not_a_crash(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``verify_distributed``'s ``except (RuntimeError, ValueError)`` must not fold
-    ``UngradeableTolerance`` -- a ``RuntimeError`` subclass -- into an ordinary "harden: ..."
-    re-verify failure with no field a caller can branch on, the same gap
-    ``independent_verify``'s own (non-distributed) except clause already guards against
-    (``ungradeable=isinstance(exc, UngradeableTolerance)``). Drives ``verify_distributed``
-    directly: the build and the MPI launch are faked (this is about the CATCH, not compilation or
-    a real cluster), and the re-run itself is forced to refuse."""
-    from hpcagent_bench.precision import UngradeableTolerance
+def reverify_raising(monkeypatch: pytest.MonkeyPatch, exc: Exception) -> scoring.VerifyResult:
+    """``verify_distributed`` on a C submission whose re-run raises ``exc``: the build and the MPI launch are faked
+    (this is about the CATCH, not compilation or a real cluster)."""
 
     class FakeSandbox:
         def __init__(self, _binding: object, *, source_mode: str = "restricted") -> None:
@@ -131,7 +126,7 @@ def test_verify_distributed_ungradeable_tolerance_is_flagged_not_a_crash(monkeyp
             return BuildResult(ok=True, lib=None, log="", exe=pathlib.Path("fake_exe"))
 
     def refuse(*_a: object, **_k: object) -> tuple[dict, list[int]]:
-        raise UngradeableTolerance("eps_acc*sqrt(l) already consumes the whole rtol band")
+        raise exc
 
     monkeypatch.setattr(scoring, "Sandbox", FakeSandbox)
     monkeypatch.setattr(scoring, "data_seeded", lambda *a, **k: {})
@@ -141,7 +136,7 @@ def test_verify_distributed_ungradeable_tolerance_is_flagged_not_a_crash(monkeyp
     task = Task(kernel="scaled_add", language=Language.C, residency=Residency.DISTRIBUTED)
     spec = BenchSpec.load(task.kernel)
     binding = binding_from_spec(spec)
-    verdict = scoring.verify_distributed(
+    return scoring.verify_distributed(
         _noop_submission(),
         task,
         spec,
@@ -152,8 +147,47 @@ def test_verify_distributed_ungradeable_tolerance_is_flagged_not_a_crash(monkeyp
         datatype="float64",
         reverify_seed=123,
     )
+
+
+def test_verify_distributed_ungradeable_tolerance_is_flagged_not_a_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``verify_distributed``'s ``except (RuntimeError, ValueError)`` must not fold
+    ``UngradeableTolerance`` -- a ``RuntimeError`` subclass -- into an ordinary "harden: ..."
+    re-verify failure with no field a caller can branch on, the same gap
+    ``independent_verify``'s own (non-distributed) except clause already guards against
+    (``ungradeable=isinstance(exc, UngradeableTolerance)``)."""
+    from hpcagent_bench.precision import UngradeableTolerance
+
+    verdict = reverify_raising(
+        monkeypatch, UngradeableTolerance("eps_acc*sqrt(l) already consumes the whole rtol band")
+    )
     assert verdict.ok is False
     assert verdict.ungradeable is True
+
+
+def test_a_launch_infrastructure_fault_in_the_mpi_reverify_is_a_judge_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A gang relay that fails during the legacy MPI re-verify's reruns rejected a correct submission as a crash;
+    the ML branch and the grade itself already book it as the judge's."""
+    verdict = reverify_raising(monkeypatch, mpi_call.LaunchInfraFault("MPI launch failed in the gang relay"))
+    assert verdict.ok is False
+    assert verdict.harness_fault is True
+
+
+def test_a_distributed_build_is_noted_for_the_score_info(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The legacy distributed grade hands the request's diagnostics to its one build: a failed build's log is noted
+    whole, where the grade's own detail keeps its tail."""
+
+    @contextlib.contextmanager
+    def failing(_binding: object, *, source_mode: str = "restricted") -> Iterator[types.SimpleNamespace]:
+        yield types.SimpleNamespace(build_mpi=lambda *_a, **_k: BuildResult(ok=False, lib=None, log="mpicc: no"))
+
+    monkeypatch.setattr(scoring, "Sandbox", failing)
+    task = Task(kernel="scaled_add", language=Language.C, residency=Residency.DISTRIBUTED)
+    noted = scoring.Diagnostics()
+    with pytest.raises(scoring.MpiBuildError):
+        scoring.build_run_mpi(
+            task, binding_from_spec(BenchSpec.load(task.kernel)), _noop_submission(), None, {}, None, diagnostics=noted
+        )
+    assert (noted.build_ok, noted.build_log) == (False, "mpicc: no")
 
 
 def test_distributed_leaderboard_routing_scores_solved(mpi_c: tuple[str, list[str]]) -> None:
@@ -465,6 +499,7 @@ def test_score_scaling_strong_times_anchor_once_and_notes_failures(monkeypatch: 
         cfg: scoring.MpiLaunch,
         *,
         k_repeats: int | None = None,
+        rep_data: object = None,
     ) -> mpi_call.MpiRun:
         p = descriptor.nranks
         if p == 4:
@@ -479,7 +514,7 @@ def test_score_scaling_strong_times_anchor_once_and_notes_failures(monkeypatch: 
     # **kw, not the five positionals alone: score_scaling passes initial=cand_data so the grader can
     # tell an untouched output region from a wrong one, and a double that pins the old arity turns
     # every future grader argument into a TypeError in a test that is about MPI wiring.
-    monkeypatch.setattr(S, "_grade", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
+    monkeypatch.setattr(S, "grade_outputs", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
     monkeypatch.setattr(
         S.Descriptor,
         "from_submission",
@@ -540,6 +575,7 @@ def gang_strong_sweep(
         cfg: scoring.MpiLaunch,
         *,
         k_repeats: int | None = None,
+        rep_data: object = None,
     ) -> mpi_call.MpiRun:
         p = descriptor.nranks
         if p == fails_at:
@@ -559,7 +595,7 @@ def gang_strong_sweep(
     monkeypatch.setattr(S, "build_run_mpi", fake_build_run)
     monkeypatch.setattr(S, "data_seeded", lambda *a, **k: {})
     stub_oracle(monkeypatch)
-    monkeypatch.setattr(S, "_grade", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
+    monkeypatch.setattr(S, "grade_outputs", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
 
     def refusing(cls: type, submission: object, binding: object, ranks: int, **kw: object) -> types.SimpleNamespace:
         if ranks == refused_at:
@@ -672,6 +708,7 @@ def weak_jacobi_2d_sweep(monkeypatch: pytest.MonkeyPatch, rank_counts: tuple[int
         cfg: scoring.MpiLaunch,
         *,
         k_repeats: int | None = None,
+        rep_data: object = None,
     ) -> mpi_call.MpiRun:
         p = descriptor.nranks
         return launched([1000 * p])
@@ -679,9 +716,9 @@ def weak_jacobi_2d_sweep(monkeypatch: pytest.MonkeyPatch, rank_counts: tuple[int
     monkeypatch.setattr(S, "Sandbox", _fake_sandbox)
     monkeypatch.setattr(S, "call_isolated", fake_call_isolated)
     monkeypatch.setattr(S, "build_run_mpi", fake_build_run)
-    monkeypatch.setattr(S, "data_seeded", lambda *a, **k: {})
+    monkeypatch.setattr(S, "data_seeded", lambda *a, **k: {"TSTEPS": 1})  # jacobi_2d declares chain_length in TSTEPS
     stub_oracle(monkeypatch)
-    monkeypatch.setattr(S, "_grade", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
+    monkeypatch.setattr(S, "grade_outputs", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
     monkeypatch.setattr(
         S.Descriptor,
         "from_submission",
@@ -849,6 +886,8 @@ def mock_mpi_runners(monkeypatch: pytest.MonkeyPatch, *, native: list[int], base
         cfg: scoring.MpiLaunch,
         *,
         k_repeats: int | None = None,
+        diagnostics: scoring.Diagnostics | None = None,
+        rep_data: object = None,
     ) -> mpi_call.MpiRun:
         n = k_repeats if k_repeats is not None else cfg.k_repeats
         return launched((native * n)[:n] if native else [])
@@ -857,7 +896,7 @@ def mock_mpi_runners(monkeypatch: pytest.MonkeyPatch, *, native: list[int], base
     monkeypatch.setattr(
         S,
         "single_node_samples",
-        lambda spec, task, binding, data, preset, datatype, repeat, seed: (
+        lambda spec, task, binding, data, preset, datatype, repeat, seed, memos: (
             (Baseline.NUMBA,),
             Baseline.NUMBA,
             {Baseline.NUMBA: (baseline * repeat)[:repeat]},
@@ -865,7 +904,7 @@ def mock_mpi_runners(monkeypatch: pytest.MonkeyPatch, *, native: list[int], base
     )
     monkeypatch.setattr(S, "data_seeded", lambda *a, **k: {})
     stub_oracle(monkeypatch)
-    monkeypatch.setattr(S, "_grade", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
+    monkeypatch.setattr(S, "grade_outputs", lambda spec, oracle, out, rtol, atol, **kw: (True, 0.0, ""))
 
 
 def test_a_legacy_mpi_final_at_the_default_preset_is_credited_and_a_launch_fault_stays_owed(

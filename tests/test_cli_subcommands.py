@@ -5,6 +5,7 @@ module functions (stubbed), argparse contracts kept, and ``main`` unblocks SIGCH
 
 import argparse
 import gc
+import hashlib
 import pathlib
 import signal
 import subprocess
@@ -14,7 +15,7 @@ from collections.abc import Callable
 
 import pytest
 
-from hpcagent_bench import config, osinfo
+from hpcagent_bench import config, osinfo, seal
 from hpcagent_bench.categories import Language, Preset, SourceMode
 from hpcagent_bench.cli import agent_registry, build_parser, main, make_agent_builder, parse_shard
 from hpcagent_bench.harness import runner
@@ -45,6 +46,7 @@ def stub_module(monkeypatch: pytest.MonkeyPatch, dotted: str, funcname: str, rec
     vars(fake)[funcname] = recorder
     # The sweep verbs name their canon DB through CanonTarget.default(); the stub target records nothing.
     vars(fake)["CanonTarget"] = types.SimpleNamespace(default=lambda *a, **k: None)
+    vars(fake)["LedgerTarget"] = lambda *a, **k: None
     monkeypatch.setitem(sys.modules, dotted, fake)
 
 
@@ -159,6 +161,35 @@ def test_run_framework_exits_non_zero_when_a_kernel_failed(
     assert main(["run-framework", "-b", "gemm", "-p", "S", "--no-ignore-errors"]) == expected
 
 
+#: What a systemd --user service gave every grading child on 11-13 (each reference then "did not validate").
+SETGROUPS_REFUSAL = "seal: cannot enter new namespaces: [Errno 13] Permission denied: '/proc/self/setgroups'"
+
+
+@pytest.mark.parametrize(
+    ("argv", "module", "function"),
+    [
+        (["run-framework", "-b", "gemm"], "hpcagent_bench.support.collect.sweep", "run_framework_sweep"),
+        (["run-sparse", "-b", "spmv"], "hpcagent_bench.support.collect.sweep", "run_sparse_sweep"),
+    ],
+    ids=["run-framework", "run-sparse"],
+)
+def test_a_host_that_refuses_the_seal_stops_a_validating_sweep_before_any_kernel(
+    monkeypatch: pytest.MonkeyPatch, argv: list[str], module: str, function: str
+) -> None:
+    ran: list[object] = []
+    stub_module(monkeypatch, module, function, lambda *a, **k: ran.append(a) or [])
+    monkeypatch.setattr(seal, "probe", lambda plan: SETGROUPS_REFUSAL)
+    with pytest.raises(SystemExit, match=r"cannot seal grading children .*setgroups"):
+        main(argv)
+    assert not ran
+
+
+def test_a_sweep_that_validates_nothing_needs_no_seal(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_module(monkeypatch, "hpcagent_bench.support.collect.sweep", "run_framework_sweep", lambda *a, **k: [])
+    monkeypatch.setattr(seal, "probe", lambda plan: SETGROUPS_REFUSAL)
+    assert main(["run-framework", "-b", "gemm", "--no-validate"]) == 0
+
+
 def fake_solve_task(calls: list[object]) -> Callable[..., tuple[RunRow, None]]:
     """A `runner.solve_task` stand-in recording the exact agent object each call ran on."""
 
@@ -208,9 +239,7 @@ def test_agent_exits_non_zero_on_zero_correct_only_when_asked(
 # name the one filesystem both containers see, or the judge refuses the submission at the boundary.
 def noop_abi_submission(monkeypatch: pytest.MonkeyPatch, shared: pathlib.Path) -> tuple[object, Submission]:
     """``(factory, submission)``: the ABI (``any``) submission a static worker would POST, built
-    through the REAL factory. The factory is handed back because it OWNS the shared build dir for
-    the whole sweep (``run_static`` holds it exactly that long); dropping it mid-test would clean
-    the ``.so`` up underneath the assertions."""
+    through the REAL factory (``run_static`` holds it for the whole sweep)."""
     monkeypatch.setenv("HPCAGENT_BENCH_SHARED_DIR", str(shared))
     builder = make_agent_builder(agent_registry(), "noop")
     sub = builder(None).solve(Task("gemm", SourceMode.ANY, Language.C))
@@ -223,18 +252,18 @@ def test_the_http_graded_optimizer_builds_into_the_shared_folder(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Checked with the JUDGE's own boundary check (``resolve_shared``), so the client and the
-    service can never disagree on what counts as inside the mount -- and the mount is left as it
-    was found once the sweep's factory goes away."""
+    service can never disagree on what counts as inside the mount -- and the ``.so`` outlives the
+    sweep's factory: the judge records only its path and hash, so it is the graded answer's one copy."""
     from hpcagent_bench.harness.sandbox import resolve_shared
 
     shared = tmp_path / "shared"
     shared.mkdir()
     builder, sub = noop_abi_submission(monkeypatch, shared)
     assert resolve_shared(sub.library)  # ValueError if the judge would refuse this path
+    digest = hashlib.sha256(pathlib.Path(sub.library).read_bytes()).hexdigest()
     del builder  # end of sweep: the factory is dropped
     gc.collect()
-    assert not pathlib.Path(sub.library).exists()
-    assert list(shared.iterdir()) == []
+    assert hashlib.sha256(pathlib.Path(sub.library).read_bytes()).hexdigest() == digest
 
 
 def test_without_a_shared_folder_the_optimizer_keeps_its_own_throwaway_dir(

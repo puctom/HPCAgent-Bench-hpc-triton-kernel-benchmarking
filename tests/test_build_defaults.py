@@ -157,6 +157,32 @@ def test_a_source_on_a_copy_continuation_line_is_a_build_input(repo: pathlib.Pat
     assert fingerprint(repo, "agent") != before
 
 
+def test_an_untracked_file_under_a_copied_path_makes_the_inputs_unknown(repo: pathlib.Path) -> None:
+    """The judge stage copies pkg/: a new file there is built in but sits in no git blob."""
+    (repo / "pkg" / "new.py").write_text("Y = 1\n", encoding="utf-8")
+    done = bash('ce_build_fingerprint "$(dirname "$1")/Dockerfile" judge', repo)
+    assert done.returncode == 1, done.stdout
+    assert "no pull" in done.stderr
+    assert bash('ce_build_fingerprint "$(dirname "$1")/Dockerfile" agent', repo).returncode == 0
+
+
+def test_a_bind_mounted_source_is_a_build_input(repo: pathlib.Path) -> None:
+    """A RUN step that binds pkg/ bakes what it reads into its layer (the OpenMP catalog), as a COPY would."""
+    dockerfile = repo / "containers" / "images" / "Dockerfile"
+    dockerfile.write_text(
+        "FROM ${BASE_IMAGE} AS agent\nRUN --mount=type=bind,source=pkg,target=/src \\\n    cp -r /src /opt/pkg\n",
+        encoding="utf-8",
+    )
+    git(repo, "commit", "-qam", "bind")
+    before = fingerprint(repo, "agent")
+    (repo / "pkg" / "mod.py").write_text("X = 2\n", encoding="utf-8")
+    done = bash('ce_build_fingerprint "$(dirname "$1")/Dockerfile" agent', repo)
+    assert done.returncode == 1, done.stdout
+    assert "pkg" in done.stderr
+    git(repo, "commit", "-qam", "edit")
+    assert fingerprint(repo, "agent") != before
+
+
 def move_locked(lock: pathlib.Path, package: str) -> None:
     """Change one hash of the package's lock entry, which is what any new release of it does."""
     text, moved = re.subn(
@@ -205,7 +231,7 @@ def test_only_a_package_the_image_installs_moves_its_fingerprint_with_the_lock(
     git(tmp_path, "commit", "-qam", "a wheel and the release move")
     assert agent_fingerprint() == before
     # A harness bump: what the launch hook installs, from uv.lock and the npm lock, and the playwright crawl4ai drives.
-    for package in ("litellm", "mini-swe-agent", "optimas-ai", "openai-agents", "anthropic", "playwright"):
+    for package in ("litellm", "mini-swe-agent", "openai-agents", "anthropic", "playwright"):
         move_locked(lock, package)
     npm_lock = tmp_path / "agent" / "harness" / "node" / "package-lock.json"
     npm_lock.parent.mkdir(parents=True)
@@ -306,3 +332,43 @@ def test_the_cache_knob_on_mounts_the_spack_and_pip_caches(repo: pathlib.Path, t
         "-v",
         f"{tmp_path}/uv-cache/gfx90a:/uv-cache:rw",
     ]
+
+
+@pytest.mark.parametrize(
+    ("cores", "mem_gb", "jobs"),
+    [(96, 512, 64), (288, 870, 108), (16, 512, 16)],
+    ids=["mi300a-512gb", "gh200-870gb", "few-cores"],
+)
+def test_spack_builds_with_the_nodes_cores_one_job_per_8_gb(
+    tmp_path: pathlib.Path, repo: pathlib.Path, cores: int, mem_gb: int, jobs: int
+) -> None:
+    """A fixed 64 left two thirds of a 288-core GH200 node idle; the node's cores without a cap OOM-killed llvm's
+    and petsc's links on a 512 GB MI300A node at 96 jobs. The budget is the cores, at most one job per 8 GB."""
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text(f"MemTotal:       {mem_gb * 1024 * 1024} kB\n", encoding="utf-8")
+    done = bash(
+        f'nproc() {{ echo {cores}; }}; ce_spack_jobs >/dev/null; echo "${{SPACK_BUILD_JOBS}}"',
+        repo,
+        {"CE_MEMINFO": str(meminfo)},
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == str(jobs)
+
+
+def test_the_spack_job_budget_does_not_move_the_fingerprint(repo: pathlib.Path) -> None:
+    """The budget sizes the build to its node; the image it builds is the same, so a GH200 build and an MI300A build
+    of one checkout pull and resume from each other's layers."""
+    assert fingerprint(repo, "agent", "--build-arg", "SPACK_BUILD_JOBS=64") == fingerprint(
+        repo, "agent", "--build-arg", "SPACK_BUILD_JOBS=108"
+    )
+
+
+def test_a_dockerfile_libfabric_pin_is_the_commit_the_build_passes(repo: pathlib.Path) -> None:
+    """The tag is mutable: with a pinned Dockerfile the build must pass the pin, never what the tag resolves to now."""
+    images = repo / "containers" / "images"
+    # No commit of v2.6.0: a resolution against the remote could not return it.
+    pin = "0123456789abcdef0123456789abcdef01234567"
+    (images / "Dockerfile").write_text(f"FROM x AS agent\nARG LIBFABRIC_COMMIT={pin}\n", encoding="utf-8")
+    done = bash('ce_libfabric_commit >/dev/null && echo "$LIBFABRIC_COMMIT"', repo, {"IMAGE_DIR": str(images)})
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == pin

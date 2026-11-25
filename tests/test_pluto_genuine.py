@@ -9,7 +9,6 @@ import ctypes
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -20,9 +19,6 @@ from typing import Any
 import numpy as np
 import pytest
 
-from hpcagent_bench import flags
-from hpcagent_bench.polyhedral import pluto as pluto_transform
-from hpcagent_bench.polyhedral import ppcg as ppcg_transform
 from hpcagent_bench.categories import Language, Preset
 from hpcagent_bench.frameworks import native_runtime
 from hpcagent_bench.frameworks.benchmark import Benchmark
@@ -30,6 +26,8 @@ from hpcagent_bench.frameworks.errors import NotSupportedByFramework
 from hpcagent_bench.frameworks.framework import Timer
 from hpcagent_bench.frameworks.pluto_framework import PlutoFramework
 from hpcagent_bench.harness import preflight
+from hpcagent_bench.polyhedral import pluto as pluto_transform
+from hpcagent_bench.polyhedral import ppcg as ppcg_transform
 from hpcagent_bench.translators.numpyto_c.bindings import BindingArg, BindingFile, write_binding
 from tests.own_process import isolated
 from tests.polyhedral_support import needs_clang, needs_openmp, needs_polycc
@@ -72,7 +70,7 @@ def write_scop(cpp_backend: pathlib.Path, base: str = "mm", fptype: str = "fp64"
 class ManifestFreeBench(Benchmark):
     """A ``Benchmark`` that skips the manifest load.
 
-    ``call_args`` reads ``bname`` and nothing else -- the paths come through ``_cpp_backend`` and
+    ``call_args`` reads ``bname`` and nothing else -- the paths come through ``cpp_backend_dir`` and
     ``native_base``, which these tests point at a tmp dir. Loading a real corpus entry would tie an
     argument-ordering test to a kernel whose manifest says nothing about argument ordering.
     """
@@ -81,7 +79,7 @@ class ManifestFreeBench(Benchmark):
         self.bname = bname
         self.bdata: dict[Any, Any] = {}
         #: The three argument lists ``CallPlan`` reads; a manifest-free bench has no arguments to marshal.
-        self.spec = types.SimpleNamespace(input_args=(), array_args=(), output_args=())
+        self.spec = types.SimpleNamespace(input_args=(), array_args=(), output_args=(), module_name=bname)
 
 
 def no_impl(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401
@@ -90,7 +88,7 @@ def no_impl(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401
 
 
 def fake_arg(name: str, kind: str) -> Any:  # noqa: ANN401
-    """A stand-in for one ``_abi_args`` descriptor: ``call_args`` reads only ``name`` and ``kind``."""
+    """A stand-in for one ``abi_args`` descriptor: ``call_args`` reads only ``name`` and ``kind``."""
     return types.SimpleNamespace(name=name, kind=kind, shape=(), dtype="float64")
 
 
@@ -226,7 +224,7 @@ def test_call_args_declines_when_the_binding_is_absent(tmp_path: pathlib.Path, m
     """A positional ctypes call cannot detect a permuted argument list -- it runs and returns numbers.
     With no binding there is no safe default, so the only correct answer is to decline."""
     framework = PlutoFramework.__new__(PlutoFramework)
-    monkeypatch.setattr(PlutoFramework, "_cpp_backend", lambda self, bench: tmp_path)
+    monkeypatch.setattr(PlutoFramework, "cpp_backend_dir", lambda self, bench: tmp_path)
     monkeypatch.setattr(PlutoFramework, "native_base", lambda self, bench: "mm")
     with pytest.raises(NotSupportedByFramework):
         framework.call_args(ManifestFreeBench(), no_impl, {}, {})
@@ -365,8 +363,7 @@ def test_a_scop_ppcg_passed_through_is_declined_rather_than_timed(
     host, device = ppcg_transform.transformed_paths(scop, Language.HIP)
     host.write_text(scop.read_text())
     device.write_text(f'#include "{scop.stem}_kernel.hu"\n')
-    os.utime(host, None)
-    os.utime(device, None)
+    ppcg_transform.mark_fresh([host, device], ppcg_transform.ppcg_key(scop, Language.HIP))
 
     def must_not_run(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         raise AssertionError("the published pair is fresh; ppcg must not be re-run")
@@ -544,9 +541,9 @@ def test_call_args_marshals_in_polyccs_order_not_the_canonical_abis(
     # Canonical C ABI order: sorted pointers, then sorted scalars. Deliberately NOT polycc's.
     canonical = [fake_arg("A", "ptr"), fake_arg("B", "ptr"), fake_arg("C", "ptr"), fake_arg("N", "scalar")]
     assert [a.name for a in canonical] != ["N", "A", "B", "C"], "the orders must differ, or this proves nothing"
-    monkeypatch.setattr(PlutoFramework, "_cpp_backend", lambda self, bench: tmp_path)
+    monkeypatch.setattr(PlutoFramework, "cpp_backend_dir", lambda self, bench: tmp_path)
     monkeypatch.setattr(PlutoFramework, "native_base", lambda self, bench: "mm")
-    monkeypatch.setattr(PlutoFramework, "_abi_args", lambda self, bench: canonical)
+    monkeypatch.setattr(PlutoFramework, "abi_args", lambda self, bench: canonical)
     framework = PlutoFramework.__new__(PlutoFramework)
 
     resolved = {"A": "a", "B": "b", "C": "c"}
@@ -563,9 +560,9 @@ def test_call_args_still_allocates_declared_outputs_after_reordering(
     RETURNS a buffer has no init-provided value, and the C signature still declares the pointer."""
     pluto_binding(tmp_path / "mm_fp64_pluto_binding.json", ("N", "int"), ("C", "ptr_double"))
     declared = [fake_arg("C", "ptr"), fake_arg("N", "scalar")]
-    monkeypatch.setattr(PlutoFramework, "_cpp_backend", lambda self, bench: tmp_path)
+    monkeypatch.setattr(PlutoFramework, "cpp_backend_dir", lambda self, bench: tmp_path)
     monkeypatch.setattr(PlutoFramework, "native_base", lambda self, bench: "mm")
-    monkeypatch.setattr(PlutoFramework, "_abi_args", lambda self, bench: declared)
+    monkeypatch.setattr(PlutoFramework, "abi_args", lambda self, bench: declared)
     monkeypatch.setattr(PlutoFramework, "alloc_output", staticmethod(lambda arg, bdata: f"allocated:{arg.name}"))
     framework = PlutoFramework.__new__(PlutoFramework)
 
@@ -612,11 +609,23 @@ def test_build_call_stamps_the_kernel_the_gate_will_ask_about(monkeypatch: pytes
     before timing that still sees one."""
     framework = PlutoFramework.__new__(PlutoFramework)
     framework.fname = "pluto"
-    monkeypatch.setattr(PlutoFramework, "native_base", lambda self, bench: "pagerank")
+    # A sparse kernel's sources carry its layout (amg_setup_csr); the oracle answers to the manifest key alone.
+    monkeypatch.setattr(PlutoFramework, "native_base", lambda self, bench: "pagerank_csr")
 
-    framework.build_call(ManifestFreeBench(), no_impl, {})
+    framework.build_call(ManifestFreeBench("pagerank"), no_impl, {})
 
     assert framework.gate_kernel == "pagerank"
+
+
+def test_the_native_stem_of_a_sparse_kernel_is_its_default_layouts() -> None:
+    """The wrapper builds ``amg_setup_csr`` (``BenchSpec.native_base`` of the default layout); a column reading
+    ``module_name`` alone looked for ``amg_setup_fp*_pluto_binding.json`` and declined every sparse kernel."""
+    from hpcagent_bench.spec import load_spec
+
+    framework = PlutoFramework.__new__(PlutoFramework)
+    bench = types.SimpleNamespace(spec=load_spec("amg_setup"))
+
+    assert framework.native_base(bench) == "amg_setup_csr"
 
 
 def test_the_column_refuses_to_time_a_kernel_the_oracle_calls_a_miscompile(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -625,7 +634,7 @@ def test_the_column_refuses_to_time_a_kernel_the_oracle_calls_a_miscompile(monke
     kernel's."""
     framework = PlutoFramework("pluto")
     framework.gate_kernel = "pagerank"
-    monkeypatch.setattr(pluto_transform, "oracle_pluto_status", lambda kernel: MISCOMPILE_VERDICT)
+    monkeypatch.setattr(pluto_transform, "oracle_pluto_status", lambda kernel, precision="fp64": MISCOMPILE_VERDICT)
     ran = []
 
     with pytest.raises(NotSupportedByFramework) as excinfo:
@@ -640,7 +649,9 @@ def test_the_gate_declines_every_verdict_that_is_not_ok(monkeypatch: pytest.Monk
     is UNVERIFIED, and timing an unverified polycc output is the state this gate exists to end."""
     framework = PlutoFramework("pluto")
     framework.gate_kernel = "mm"
-    monkeypatch.setattr(pluto_transform, "oracle_pluto_status", lambda kernel: "FAIL:compile: undeclared")
+    monkeypatch.setattr(
+        pluto_transform, "oracle_pluto_status", lambda kernel, precision="fp64": "FAIL:compile: undeclared"
+    )
 
     with pytest.raises(NotSupportedByFramework) as excinfo:
         framework.measure(impl=no_impl, runner=no_impl, repeat=1)
@@ -669,12 +680,12 @@ def test_the_ppcg_columns_are_not_gated_on_polyccs_verdict(monkeypatch: pytest.M
         synced: list[str] = []
         monkeypatch.setattr(
             "hpcagent_bench.harness.native_call.import_device_array_module",
-            lambda: fake_device_module(synced),
+            lambda synced=synced: fake_device_module(synced),
         )
-        monkeypatch.setattr(pluto_transform, "oracle_pluto_status", lambda kernel: MISCOMPILE_VERDICT)
+        monkeypatch.setattr(pluto_transform, "oracle_pluto_status", lambda kernel, precision="fp64": MISCOMPILE_VERDICT)
         monkeypatch.setattr(PlutoFramework, "create_timer", lambda self, program: Timer(program))
         ran: list[int] = []
-        framework.measure(impl=no_impl, runner=lambda: ran.append(1), repeat=1, warmup=0)
+        framework.measure(impl=no_impl, runner=lambda ran=ran: ran.append(1), repeat=1, warmup=0)
         assert ran, f"{fname} declined on polycc's verdict"
         assert synced, f"{fname} read its clock without waiting for the device"
 
@@ -686,7 +697,7 @@ def test_a_kernel_the_oracle_grades_ok_is_still_timed(monkeypatch: pytest.Monkey
     framework.gate_kernel = "gemm"
     order: list[str] = []
 
-    def verdict(kernel: str) -> str:
+    def verdict(kernel: str, precision: str = "fp64") -> str:
         order.append("gate")
         return "ok"
 
@@ -701,6 +712,27 @@ def test_a_kernel_the_oracle_grades_ok_is_still_timed(monkeypatch: pytest.Monkey
 
     assert len(samples["python"]) == 3
     assert order[:2] == ["gate", "timer"], "the oracle was consulted after the timer was built"
+
+
+def test_an_fp32_measurement_is_gated_at_fp32(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The column times the ``_fp32`` symbol when the arguments are single precision; the gate checked the fp64
+    transform only, so a miscompile that shows at fp32 alone was timed and graded."""
+    framework = PlutoFramework("pluto")
+    framework.gate_kernel = "gemm"
+    framework.gate_precision = "fp32"
+    asked: list[str] = []
+
+    def verdict(kernel: str, precision: str = "fp64") -> str:
+        asked.append(precision)
+        return MISCOMPILE_VERDICT if precision == "fp32" else "ok"
+
+    monkeypatch.setattr(pluto_transform, "oracle_pluto_status", verdict)
+
+    with pytest.raises(NotSupportedByFramework) as excinfo:
+        framework.measure(impl=no_impl, runner=no_impl, repeat=1)
+
+    assert asked == ["fp32"]
+    assert "fp32" in str(excinfo.value)
 
 
 # Preflight: report the cause once, up front, rather than once per declined kernel.
@@ -1495,7 +1527,8 @@ def test_a_validation_that_could_not_run_is_not_recorded_as_validated(
     ``test_framework_datatype_resync`` uses, so the run's rows land in ``tmp_path`` instead of the
     checkout's results DB."""
     from hpcagent_bench import config
-    from hpcagent_bench.frameworks import Benchmark, Test, generate_framework, utilities
+    from hpcagent_bench.frameworks import Benchmark, Test, generate_framework
+    from hpcagent_bench.harness import grading
 
     called: list[bool] = []
 
@@ -1505,7 +1538,7 @@ def test_a_validation_that_could_not_run_is_not_recorded_as_validated(
 
     config.set_override("record.db_path", str(tmp_path / "hpcagent_bench.db"))
     config.set_override("record.allow_memory_db", True)
-    monkeypatch.setattr(utilities, "validate", boom)
+    monkeypatch.setattr(grading, "grade_against", boom)
     try:
         timings = Test(Benchmark("arc_distance"), generate_framework("numba")).run(
             preset=Preset.S, validate=True, repeat=1, timeout=120.0, ignore_errors=True
@@ -1518,3 +1551,62 @@ def test_a_validation_that_could_not_run_is_not_recorded_as_validated(
     assert called, "the comparison was never attempted, so this test would pass on any `valid` at all"
     for impl, timing in timings.items():
         assert timing["validated"] is False, f"{impl} was recorded as validated although the comparison raised"
+
+
+#: A strided loop whose body closes on its own line: pluto_normalize cannot respell it and raises ValueError.
+UNRESPELLABLE_SCOP = """#include <stdint.h>
+void mm_fp64(const int64_t N, double (*restrict C)[N]) {
+#pragma scop
+  for (int64_t i = 0; i < N; i += 2) {
+    C[i][0] = 0.0; }
+#pragma endscop
+}
+"""
+
+
+def test_a_scop_the_normalizer_cannot_respell_declines_for_pluto_and_ppcg(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A ``ValueError`` out of ``pluto_normalize`` is a decline with its reason, not a ``load_error`` traceback."""
+    write_scop(tmp_path, text=UNRESPELLABLE_SCOP)
+    monkeypatch.setattr(pluto_transform, "polycc_exe", lambda: "/usr/bin/true")
+    with pytest.raises(NotSupportedByFramework, match="no closing brace"):
+        pluto_transform.transformed_sources(tmp_path, "mm")
+    monkeypatch.setattr(ppcg_transform, "ppcg_lookup", lambda: ("/usr/bin/true", ""))
+    with pytest.raises(NotSupportedByFramework, match="no closing brace"):
+        ppcg_transform.transformed_sources(tmp_path, "mm", Language.CUDA)
+
+
+def test_a_missing_polycc_is_recorded_as_tool_missing(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Like ppcg: an absent polycc is a host problem, never a statement that the kernel is unsupported."""
+    from hpcagent_bench.frameworks.errors import decline_kind
+
+    write_scop(tmp_path)
+    monkeypatch.setattr(pluto_transform, "polycc_exe", lambda: None)
+    with pytest.raises(NotSupportedByFramework) as absent:
+        pluto_transform.transformed_sources(tmp_path, "mm")
+    assert decline_kind(absent.value) == "tool_missing"
+
+
+def test_run_bounded_kills_the_tool_group_when_interrupted(tmp_path: pathlib.Path) -> None:
+    """The harness's timeout arrives as ``KeyboardInterrupt``, not ``TimeoutExpired``; the grandchild must die too."""
+    import signal
+    import threading
+
+    pid_file = tmp_path / "grandchild.pid"
+    timer = threading.Timer(1.0, os.kill, args=(os.getpid(), signal.SIGINT))
+    timer.start()
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            pluto_transform.run_bounded(["sh", "-c", f"sleep 60 & echo $! > {pid_file}; wait"], timeout=30)
+    finally:
+        timer.cancel()
+    grandchild = int(pid_file.read_text())
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        try:
+            os.kill(grandchild, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    raise AssertionError(f"the grandchild {grandchild} outlived the interrupted run_bounded")

@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from urllib.parse import urlparse
 
 import pytest
+from hpcagent_agent import network_policy
+from hpcagent_agent.tools import registry
 
 from hpcagent_bench import paths
 from hpcagent_bench.categories import Language, Preset, Residency
@@ -293,6 +295,8 @@ def test_search_still_runs_locally(client: "TestClient", service: ModuleType, mo
         return found
 
     monkeypatch.setattr(service.judge_web_search, "run_web_search", fake_search)
+    monkeypatch.setenv(network_policy.KEY, "open")
+    monkeypatch.setenv(registry.PACKET_TOOLS_ENV, "search")
     response = client.post("/search", json={"query": "MI300 LDS", "context": "gemm", "limit": 3})
     assert response.status_code == 200
     assert response.json() == found
@@ -308,6 +312,8 @@ def test_search_failure_is_a_bad_gateway(
         raise RuntimeError("serpapi down")
 
     monkeypatch.setattr(service.judge_web_search, "run_web_search", boom)
+    monkeypatch.setenv(network_policy.KEY, "open")
+    monkeypatch.setenv(registry.PACKET_TOOLS_ENV, "search")
     assert client.post("/search", json={"query": "x"}).status_code == 502
 
 
@@ -322,9 +328,35 @@ def test_search_not_provisioned_is_a_distinct_service_unavailable(
         raise service.judge_web_search.NotProvisionedError("SERPAPI_API_KEY must be set")
 
     monkeypatch.setattr(service.judge_web_search, "run_web_search", unprovisioned)
+    monkeypatch.setenv(network_policy.KEY, "open")
+    monkeypatch.setenv(registry.PACKET_TOOLS_ENV, "search")
     response = client.post("/search", json={"query": "x"})
     assert response.status_code == service.SEARCH_NOT_PROVISIONED == 503
     assert response.json()["detail"]["cause"] == "not_provisioned"
+
+
+@pytest.mark.parametrize("policy", [None, "none", "allowlist"])
+def test_search_is_refused_unless_the_setup_runs_on_the_open_network(
+    client: "TestClient", service: ModuleType, monkeypatch: pytest.MonkeyPatch, policy: str | None
+) -> None:
+    """A shell reaches the judge under every network policy, so ``/search`` (the web, when a key is provisioned)
+    answers only a setup whose policy is ``open``; the default refuses before any search runs."""
+
+    def reached(query: str, limit: int | None) -> dict[str, Any]:
+        raise AssertionError("a refused search must not run")
+
+    monkeypatch.setattr(service.judge_web_search, "run_web_search", reached)
+    monkeypatch.delenv(network_policy.KEY, raising=False)
+    if policy is not None:
+        monkeypatch.setenv(network_policy.KEY, policy)
+    response = client.post("/search", json={"query": "x"})
+    assert response.status_code == 403
+    assert response.json()["cause"] == "network_policy"
+    # An open setup whose packet does not carry the tool is refused too: its shell must not be a second way in.
+    monkeypatch.setenv(network_policy.KEY, "open")
+    monkeypatch.delenv(registry.PACKET_TOOLS_ENV, raising=False)
+    response = client.post("/search", json={"query": "x"})
+    assert (response.status_code, response.json()["cause"]) == (403, "not_in_packet")
 
 
 def test_the_router_records_nothing(client: "TestClient", tmp_path: pathlib.Path) -> None:
@@ -454,19 +486,21 @@ def test_profile_needs_no_episode_id(client: "TestClient") -> None:
     assert StubJudge.calls[0]["path"] == "/profile"
 
 
-def test_a_phased_plugin_packets_tools_get_a_relay_on_its_route_and_no_other_packet_does(service: ModuleType) -> None:
+def test_a_plugin_packets_tools_get_a_relay_on_its_route_with_or_without_phases(service: ModuleType) -> None:
     from hpcagent_bench.vocabulary import PacketDef, PacketPhase
 
     phased = PacketDef(
         name="Forge",
         tools=("apply_move", "get_performance", "next_phase"),
         phases=(PacketPhase(name="moves", mode="agent", tools=("apply_move",), route="forge"),),
+        route="forge",
     )
-    plain = PacketDef(name="Skills", tools=("web_search",))
+    unphased = PacketDef(name="Tuner", tools=("tune", "get_performance"), route="tuner")
+    shipped = PacketDef(name="Skills", tools=("web_search",))
 
-    sut = service.plugin_tool_paths([phased, plain, phased])
+    sut = service.plugin_tool_paths([phased, shipped, unphased, phased])
 
-    assert sut == ("/forge/apply_move", "/forge/get_performance")
+    assert sut == ("/forge/apply_move", "/forge/get_performance", "/tuner/tune", "/tuner/get_performance")
 
 
 def test_a_plugin_tool_call_reaches_the_judge_on_its_own_path(client: "TestClient") -> None:

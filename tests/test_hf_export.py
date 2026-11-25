@@ -96,6 +96,7 @@ def test_selector_narrows_the_export() -> None:
     assert len(scientific_computing) < len(hf_export.build_rows("all", commit=""))
 
 
+@pytest.mark.smoke
 def test_jsonl_roundtrip(tmp_path: pathlib.Path) -> None:
     rows = hf_export.build_rows("loop_level_reasoning", commit="")[:5]
     out = tmp_path / "rows.jsonl"
@@ -369,6 +370,13 @@ def test_a_release_that_does_not_load_back_from_the_hub_exits_3(
     assert "publish a new patch tag" in err.getvalue()
 
 
+def test_a_release_tag_is_a_v_prefixed_release_or_pre_release() -> None:
+    from hpcagent_bench.export import hf as H
+
+    assert all(H.RELEASE_TAG.fullmatch(tag) for tag in ("v0.5.0", "v1.0a1", "v1.0.0-rc.1"))
+    assert not any(H.RELEASE_TAG.fullmatch(tag) for tag in ("0.5", "1.0a1", "v1", "v1.0alpha"))
+
+
 @pytest.mark.parametrize("extra", [("--release-tag", "v0.5.0"), ("--push", "org/demo", "--release-tag", "0.5")])
 def test_a_bad_release_request_is_refused_before_building(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, extra: tuple[str, ...]
@@ -592,3 +600,14 @@ if __name__ == "__main__":
         test_rows_do_not_depend_on_optional_manifest_keys(patch)
     test_written_dataset_loads_back_with_datasets(pathlib.Path(tempfile.mkdtemp()))
     test_load_back_reads_the_folder_not_an_earlier_export_of_the_same_name(pathlib.Path(tempfile.mkdtemp()))
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_release_uploads_to_its_own_branch_and_tags_that_exact_commit(pathlib.Path(tempfile.mkdtemp()), patch)
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_release_tag_that_exists_is_refused_before_any_upload(pathlib.Path(tempfile.mkdtemp()), patch)
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_rolling_push_touches_only_the_default_branch(pathlib.Path(tempfile.mkdtemp()), patch)
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_release_push_tags_the_card_and_loads_back_from_the_hub_at_that_tag(
+            pathlib.Path(tempfile.mkdtemp()), patch
+        )
+    test_a_release_tag_is_a_v_prefixed_release_or_pre_release()

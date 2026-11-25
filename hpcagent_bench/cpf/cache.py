@@ -23,7 +23,6 @@ from hpcagent_agent.coded import Coded
 from hpcagent_bench.cache_files import file_sha256, json_digest, sha256_hex, write_atomic
 
 __all__ = [
-    "CACHE_CONFIG_KEY",
     "CACHE_ENV",
     "CANONICAL_SDFG_NAME",
     "DEFAULT_HINTS",
@@ -76,8 +75,10 @@ class HintDetail(Coded):
 
     #: The whole hint (class, reason, witness or guard), the header contract and the library-node provenance.
     PROOFS = enum.auto()
-    #: One ``// par``, ``// seq`` or ``// unknown`` per loop and map and no other comment.
+    #: One ``// parallel``, ``// sequential`` or ``// unknown`` per loop and map and no other comment.
     KINDS = enum.auto()
+    #: No loop comment at all: the code of ``PROOFS`` without its verdicts (the comments ablation).
+    NONE = enum.auto()
 
 
 #: The detail a setup that names none serves.
@@ -129,7 +130,6 @@ class Verified(Coded):
 
 
 #: The cache root a setup reads and the judge renders into (``HPCAGENT_BENCH_CPF_CACHE``); unset, no form is served.
-CACHE_CONFIG_KEY = "cpf.cache"
 CACHE_ENV = "HPCAGENT_BENCH_CPF_CACHE"
 
 #: Per-key render locks live under this directory of a cache root.
@@ -192,6 +192,7 @@ class Entry(pydantic.BaseModel):
 
     @pydantic.model_validator(mode="after")
     def current_and_complete(self) -> "Entry":
+        """This entry, after checking its layout and that an ok entry lists its artefacts; ``ValueError`` otherwise."""
         if self.layout != LAYOUT:
             raise ValueError(f"layout {self.layout}, this reader expects {LAYOUT}")
         if self.verdict is RenderVerdict.OK and not (
@@ -218,6 +219,10 @@ class CacheMiss(LookupError):
     """A form a consumer asked for is not in the cache, or its render failed; the message says which."""
 
 
+class NeverRendered(CacheMiss):
+    """The cache holds no entry for the form at all: no render of it was attempted."""
+
+
 def cache_key(kind: str, inputs: str, dace_commit: str, options: Mapping[str, object]) -> str:
     """The key of one entry of ``kind`` (``canonical`` or ``form``): what it is made from (a program's or a canonical
     entry's hash), the dace that makes it, and how."""
@@ -227,6 +232,7 @@ def cache_key(kind: str, inputs: str, dace_commit: str, options: Mapping[str, ob
 
 
 def entry_path(cache_root: pathlib.Path, key: str) -> pathlib.Path:
+    """The path of entry ``key`` under ``cache_root``."""
     return cache_root / key[:2] / key
 
 
@@ -355,7 +361,7 @@ def form(cache_root: pathlib.Path, key: str) -> Form:
     """The :class:`Form` under ``key``; :class:`CacheMiss` when it was never rendered or its render failed."""
     entry = read_entry(cache_root, key)
     if entry is None:
-        raise CacheMiss(f"cache {cache_root} has no form {key}: it was never rendered")
+        raise NeverRendered(f"cache {cache_root} has no form {key}: it was never rendered")
     if entry.verdict is not RenderVerdict.OK:
         raise CacheMiss(f"form {key} of {entry.kernel} has no source (verdict {entry.verdict.text!r}): {entry.error}")
     where = entry_path(cache_root, key)

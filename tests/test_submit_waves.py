@@ -37,7 +37,9 @@ fi
 last=$(cat "${{STUB_MARKERS}}/sbatch.last" 2>/dev/null || echo {FIRST_JOB_ID - 1})
 id=$(( last + 1 ))
 echo "${{id}}" > "${{STUB_MARKERS}}/sbatch.last"
-printf '%s\\n' "$*" >> "${{STUB_MARKERS}}/sbatch.calls"
+printf '%s env:CACHE=%s REPO=%s PLUGIN_DIRS=%s\\n' "$*" "${{HPCAGENT_BENCH_REFERENCES_GENERATED_CACHE_DIR-unset}}" \
+    "${{HPCAGENT_BENCH_REPO-unset}}" "${{HPCAGENT_BENCH_USER_PLUGIN_DIRS-unset}}" \
+    >> "${{STUB_MARKERS}}/sbatch.calls"
 name="" dependency="-"
 for arg; do case "${{arg}}" in --job-name=*) name="${{arg#*=}}" ;; --dependency=*) dependency="${{arg#*=}}" ;; esac; done
 case "$*" in *services.sbatch*) echo "${{id}} ${{name}} ${{dependency}}" >> "${{STUB_MARKERS}}/sbatch.chain" ;; esac
@@ -60,8 +62,10 @@ def run_bash(tmp_path: pathlib.Path, script: str, **env: str) -> subprocess.Comp
             "STUB_MARKERS": str(tmp_path),
             "HPCAGENT_BENCH_HOST_PYTHON": sys.executable,
             "HPCAGENT_BENCH_SITE_ENV": str(site),
+            "HPCAGENT_BENCH_REPO": str(tmp_path),  # outside git: no uncommitted change to refuse
             "SBATCH_ACCOUNT": "project",
             "HPCAGENT_BENCH_JOB_GPUS_PER_NODE": "4",
+            "PACK_AFTER": "0",  # the pack job after each agent job has its own test
             **env,
         },
         cwd=tmp_path,
@@ -144,7 +148,17 @@ def test_the_wave_waits_on_one_prepare_job_rendering_what_its_setups_read(tmp_pa
     edf.mkdir()
     (edf / "hpcagent-bench-judge-mi300-latest.toml").write_text('image = "judge.sqsh"\n')
     knobs = {"KERNELS_FILE": "subset.txt", "LANGUAGES": "c hip", "PREPARE": "1", "EDF_PATH": str(edf)}
-    done = submit(root, "--account", "project", **knobs, DEPEND_ON="77", SUBMIT="1")
+    # the site's generated-source cache, the one every setup job reads (pin_live_data_roots)
+    cache = tmp_path / "generated"
+    done = submit(
+        root,
+        "--account",
+        "project",
+        **knobs,
+        DEPEND_ON="77",
+        SUBMIT="1",
+        HPCAGENT_BENCH_GENERATED_CACHE_HOST=str(cache),
+    )
     assert done.returncode == 0, done.stderr
     calls = (root / "sbatch.calls").read_text().splitlines() if (root / "sbatch.calls").exists() else []
     prepare = [line for line in done.stdout.splitlines() if line.startswith("submitted prepare-")]
@@ -155,16 +169,23 @@ def test_the_wave_waits_on_one_prepare_job_rendering_what_its_setups_read(tmp_pa
     assert [dependency for _, _, dependency in chain] == ["afterany:77,afterok:101:102:103"] * 2
     assert all("--kill-on-invalid-dep=yes" in line for line in calls if "--dependency=afterok:" in line), calls
     assert "--dependency=afterok:101" in calls[1], calls
-    prep_exports = [line for line in calls if "prepare.sbatch" in line]
-    assert len(prep_exports) == 3, calls
-    assert all(re.search(r"HPCAGENT_BENCH_USER_PLUGIN_DIRS=(\s|$)", line) for line in prep_exports), prep_exports
+    # the prep jobs' values ride sbatch's environment, never --export (Slurm cancels such a job at its start)
+    prep = [line for line in calls if "prepare.sbatch" in line]
+    assert len(prep) == 3, calls
+    assert all(line.endswith(" PLUGIN_DIRS=") and " REPO=unset" not in line for line in prep), prep
+    assert f"env:CACHE={cache} " in prep[0], "the prepare job renders into the cache the setups read"
+    assert not [line for line in calls if "--export" in line], calls
 
 
-#: A stub squeue: this user's queued prep jobs of the experiment ``wave`` -- the prepare job (renders numba,c) and the
-#: c golden job -- as ``<id> <comment>``, for the job name after ``-n``.
+#: A stub squeue: this user's queued prep jobs of the experiment ``wave`` over subset.txt -- the prepare job (renders numba,c) and the
+#: c golden job -- as ``<id> <comment>``, for the job name after ``-n``, queued from the submitting checkout (``OPT``).
 QUEUED_SQUEUE = """name=""
 while [ $# -gt 0 ]; do [ "$1" = -n ] && name="$2"; shift; done
-case "${name}" in prepare-wave) echo "55 renders=numba,c" ;; goldens-wave-c) echo "56 goldens" ;; esac
+commit=$(git -C "${OPT}" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)
+case "${name}" in
+    prepare-wave) echo "55 renders=numba,c;kernels=subset.txt;commit=${commit}" ;;
+    goldens-wave-c) echo "56 goldens;kernels=subset.txt;commit=${commit}" ;;
+esac
 """
 
 
@@ -207,18 +228,10 @@ DRY_JOB = re.compile(
 )
 
 
-@pytest.mark.parametrize(
-    ("failed", "survivors"),
-    [("prepare-wave", 0), ("goldens-wave-c", 0), ("goldens-wave-hip", 0), ("wave-qwen38-c", 2)],
-    ids=["prepare", "first-golden", "last-golden", "wave-job"],
-)
-def test_the_dependencies_a_dry_run_prints_stop_every_wave_on_a_failed_prep_job(
-    tmp_path: pathlib.Path, failed: str, survivors: int
-) -> None:
-    """Replay of the printed dependencies in submission order over one job failing: a failed prepare or golden job
-    cancels the wave after the first too, which afterany on the cancelled wave alone would have started; a failed wave
-    job stops nothing."""
-    root = tree(tmp_path)
+@pytest.fixture(scope="module")
+def two_wave_dry_run(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The stdout of a two-wave dry run (one prepare job, a golden job per language): the same for every replay."""
+    root = tree(tmp_path_factory.mktemp("waves"))
     knobs = {"KERNELS_FILE": "subset.txt", "LANGUAGES": "c hip", "PREPARE": "1"}
     dry = submit(root, **knobs)
     assert dry.returncode == 0, dry.stderr
@@ -226,9 +239,25 @@ def test_the_dependencies_a_dry_run_prints_stop_every_wave_on_a_failed_prep_job(
     assert nodes is not None, dry.stdout
     dry = submit(root, **knobs, MAX_NODES=nodes[1])
     assert dry.returncode == 0, dry.stderr
+    return dry.stdout
+
+
+# One worker takes all four replays, so the module fixture's dry run happens once under --dist loadgroup.
+@pytest.mark.xdist_group(name="two_wave_dry_run")
+@pytest.mark.parametrize(
+    ("failed", "survivors"),
+    [("prepare-wave", 0), ("goldens-wave-c", 0), ("goldens-wave-hip", 0), ("wave-qwen38-c", 2)],
+    ids=["prepare", "first-golden", "last-golden", "wave-job"],
+)
+def test_the_dependencies_a_dry_run_prints_stop_every_wave_on_a_failed_prep_job(
+    two_wave_dry_run: str, failed: str, survivors: int
+) -> None:
+    """Replay of the printed dependencies in submission order over one job failing: a failed prepare or golden job
+    cancels the wave after the first too, which afterany on the cancelled wave alone would have started; a failed wave
+    job stops nothing."""
     states = {"prepare-wave": "FAILED" if failed == "prepare-wave" else "COMPLETED"}
     waves = {}
-    for line in dry.stdout.splitlines():
+    for line in two_wave_dry_run.splitlines():
         if (job := DRY_JOB.match(line)) is None:
             continue
         name = job["setup"] or f"goldens-wave-{job['lang']}"
@@ -236,7 +265,7 @@ def test_the_dependencies_a_dry_run_prints_stop_every_wave_on_a_failed_prep_job(
         states[name] = "FAILED" if name == failed else {"RUN": "COMPLETED", "CANCELLED": "CANCELLED"}[outcome]
         if job["setup"]:
             waves[name] = outcome
-    assert len(waves) == 2, dry.stdout
+    assert len(waves) == 2, two_wave_dry_run
     assert sum(outcome == "RUN" for outcome in waves.values()) == survivors, waves
 
 

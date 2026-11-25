@@ -4,6 +4,7 @@
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -79,6 +80,40 @@ def test_a_timed_out_launch_lets_only_the_gang_launcher_finish_its_cancel(
     with pytest.raises(mpi_call.LaunchTimeout):
         mpi_call.launch(["sh", str(script), argv], 1, ["/bin/true"], tmp_path / "out", timeout=1.0)
     assert seen.exists() is reached
+
+
+#: A launcher stand-in: drops the rank count and runs the program, which records the layout it was started with.
+LAYOUT_PROGRAM = (
+    "import os, sys; open(sys.argv[1], 'w').write("
+    "f\"{os.environ.get('OMP_NUM_THREADS')} {len(os.sched_getaffinity(0))} {os.environ.get('OMP_PROC_BIND', '-')}\")"
+)
+
+
+@pytest.mark.parametrize(("launcher", "bound"), [("mpiexec", True), ("srun", False), (mpi_gang.GANG_MODULE, False)])
+def test_a_single_node_launch_splits_the_slot_between_its_ranks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, launcher: str, bound: bool
+) -> None:
+    """Ranks on the judge's node inherited one slot's OMP_NUM_THREADS each and the judge's whole cpuset, so R ranks ran
+    R slots' worth of threads over every slot's cores. A local launch now runs on the grade's slot with the slot's
+    cores split between its ranks (no inherited bind policy); srun and the gang relay place their ranks themselves."""
+    slot = set(sorted(os.sched_getaffinity(0))[:4])
+    monkeypatch.setattr(mpi_call, "slot_cpus", lambda: slot)
+    monkeypatch.setenv("OMP_NUM_THREADS", "96")
+    monkeypatch.setenv("OMP_PROC_BIND", "close")
+    stand_in = tmp_path / launcher.rsplit(".", 1)[-1]
+    # drops every argument through the rank count, then runs the program
+    stand_in.write_text(
+        '#!/bin/sh\nwhile :; do case "$1" in ""|*[!0-9]*) shift ;; *) shift; break ;; esac; done\nexec "$@"\n'
+    )
+    stand_in.chmod(0o755)
+    out = tmp_path / "out"
+    argv = [str(stand_in), *([launcher] if launcher == mpi_gang.GANG_MODULE else [])]
+    mpi_call.launch(argv, 2, [sys.executable, "-c", LAYOUT_PROGRAM, str(out)], out, timeout=60.0)
+    threads, cpus, bind = out.read_text().split()
+    if bound:
+        assert (int(threads), int(cpus), bind) == (max(1, len(slot) // 2), len(slot), "-")
+    else:
+        assert (threads, bind) == ("96", "close")
 
 
 def test_build_commands_cc_override_swaps_wrapper() -> None:
@@ -185,9 +220,10 @@ def test_oversubscribe_no_op_for_mpich_hydra() -> None:
 
 def test_the_default_launcher_starts_every_rank_on_this_node() -> None:
     """Inside a Slurm step plain Hydra bootstraps through ``srun`` and fails; ``-launcher fork`` keeps
-    the ranks on this node, which is what the default launcher is for (several nodes name their own)."""
+    the ranks on this node, and ``-hosts localhost`` keeps Hydra off the job's node list, which crashes it
+    in a one-node step of a multi-node job (several nodes name their own launcher)."""
     launcher = config.get("mpi.launcher")
-    assert list(launcher) == ["mpiexec.mpich", "-launcher", "fork", "-n"]
+    assert list(launcher) == ["mpiexec.mpich", "-launcher", "fork", "-hosts", "localhost", "-n"]
     assert mpi_call.with_oversubscribe(list(launcher)) == list(launcher)
 
 
@@ -209,13 +245,13 @@ def test_oversubscribe_leaves_srun_to_the_scheduler() -> None:
 
 
 # Sandbox.build_mpi: delivery handling
-def test_build_mpi_any_delivery_unsupported() -> None:
+def test_build_mpi_missing_library_is_a_build_failure() -> None:
     b = yax_binding()
-    sub = Submission(language=Language.C, library="/tmp/does-not-matter.so")
+    sub = Submission(language=Language.C, library="/tmp/does-not-exist.so")
     with Sandbox(b) as sb:
         res = sb.build_mpi(sub, yax_descriptor(RANKS))
     assert not res.ok
-    assert "not supported" in res.log
+    assert "library not found" in res.log
 
 
 def test_build_mpi_python_delivery_stashes_module() -> None:
@@ -327,6 +363,25 @@ def test_run_nonzero_exit_is_scored_runtimeerror(tmp_path: Path) -> None:
         mpi_call.run(
             tmp_path / "no_such_bench", b, desc, data, is_python=False, launcher=launch, k_repeats=1, timeout=30
         )
+
+
+def test_a_failed_launch_reports_the_first_ranks_error_ahead_of_the_other_ranks_abort_lines(tmp_path: Path) -> None:
+    """Known issue 5: the error that names the cause comes first, and 16 ranks' ``MPI_Abort`` lines push it out of
+    the last 2000 bytes. The failure keeps it once (every rank printed it), then the tail as it was."""
+    launcher = tmp_path / "launcher"
+    abort = "Abort(1) on node $r (rank $r in comm 0): application called MPI_Abort(MPI_COMM_WORLD, 1) - process $r"
+    launcher.write_text(
+        "#!/bin/sh\n"
+        "for r in $(seq 0 15); do echo 'torch.AcceleratorError: HIP error: invalid device pointer' >&2; done\n"
+        f'for i in $(seq 1 3); do for r in $(seq 0 15); do echo "{abort}" >&2; done; done\n'
+        "exit 137\n"
+    )
+    launcher.chmod(0o755)
+    with pytest.raises(RuntimeError) as failed:
+        mpi_call.launch([str(launcher)], 16, [], tmp_path / "result.json", timeout=30)
+    report = str(failed.value)
+    assert report.count("torch.AcceleratorError: HIP error: invalid device pointer") == 1
+    assert report.endswith("application called MPI_Abort(MPI_COMM_WORLD, 1) - process 15\n")
 
 
 # device residency (E1): the launch argv + the H2D/D2H staging

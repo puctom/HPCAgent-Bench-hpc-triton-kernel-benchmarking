@@ -35,14 +35,17 @@ from hpcagent_bench.translators.numpyto_c.dace_emit import (
     BroadcastScalarWhere,
     DesugarChainedCompare,
     DesugarContractionFreeEinsum,
+    DesugarReverseSlice,
     DesugarTernary,
     DesugarUnreplacedCalls,
     DivisibleStridedSpan,
     DropIdentityAsarray,
+    FoldLiteralMath,
     LowerCallsDaceCannotReplace,
     MaterializeWrittenReshape,
     NormalizeReshape,
     PointwiseScatterToLoop,
+    RenderedProgram,
     ResolveInferredReshape,
     ResolveShapeReads,
     RewriteBuiltinDtype,
@@ -61,6 +64,7 @@ from hpcagent_bench.translators.numpyto_c.dace_emit import (
     loop_target_ranks,
     mixed_view_names,
     plan_size_promotion,
+    size_assertions,
     sliced_extents,
     uniquify_nested_loop_targets,
     value_binding,
@@ -105,7 +109,7 @@ def emitted_renames(src: str) -> dict:
 
 def emit_(short: str) -> tuple[KernelIR, str]:
     # Drive off the co-located YAML; emit_bridge synthesizes the transient JSON the emitter reads.
-    # Through the inline fallback, exactly like autogen._emit_dace: the emitter renders a kept
+    # Through the inline fallback, exactly like autogen.emit_dace_sibling: the emitter renders a kept
     # helper as its own @dc.program, but the fallback exists for
     # the forms it cannot express, and the PARSE has to sit inside the retry either way.
     def render() -> tuple[KernelIR, str]:
@@ -232,19 +236,19 @@ def test_known_kernels_discovered() -> None:
 FEATURE_KERNELS = [
     "fft_1d",
     "fft_3d",
-    "vloc_psi_k_acc",
+    "qe_vloc_psi_k_acc",
     "edge_laplacian",
     "icon_gather",
     "icon_scatter",
     "correlation",
     "covariance",
     "force_lj",
-    "mandelbrot1",
-    "mandelbrot2",
+    "mandelbrot_escape_count",
+    "mandelbrot_escape_stamp",
     "bfs",
     "doitgen",
     "azimint_hist",
-    "velocity_tendencies",
+    "icon_velocity_tendencies",
     "nbody",
     "floyd_warshall",
     "bellman_ford",
@@ -252,7 +256,6 @@ FEATURE_KERNELS = [
     "vadv",
     "banded_mmt",
     "stockham_fft",
-    "cholesky2",
     "contour_integral",
     "azimint_naive",
 ]
@@ -761,6 +764,38 @@ def test_a_bare_alias_rebound_inside_a_loop_is_copied_rather_than_left_a_view() 
     bindings = [line.strip() for line in rewritten.splitlines() if line.strip().startswith("x = ")]
     assert len(bindings) == 2, rewritten
     assert all(b.startswith("x = np.copy(") for b in bindings), rewritten
+
+
+def test_a_reshape_rebound_inside_a_loop_is_copied_rather_than_left_a_view() -> None:
+    """convolutional_vision_transformer binds ``tokens = np.reshape(stacked, ..)`` before its layer loop and
+    rebinds ``tokens`` to each layer's output. dace answers a C-order reshape with a View of ``stacked`` and
+    refuses the loop's binding (``Cannot reassign View "tokens"``). The reshape binding copies, like any other
+    view spelling, and ``res = res.reshape(..)``, which dace accepts, is left alone."""
+    src = (
+        "def k(a, out):\n"
+        "    stacked = np.zeros((2, 3, 4))\n"
+        "    stacked[:, 0, :] = a\n"
+        "    tokens = np.reshape(stacked, (6, 4))\n"
+        "    for it in range(3):\n"
+        "        tokens = tokens * 2.0 + 1.0\n"
+        "    res = tokens.reshape((2, 12))\n"
+        "    res = res.reshape((24,))\n"
+        "    out[:] = res\n"
+    )
+    fn = ast.parse(src).body[0]
+    assert isinstance(fn, ast.FunctionDef)
+    copy_view_bindings(fn, mixed_view_names(fn))
+    rewritten = ast.unparse(fn)
+    assert "tokens = np.copy(np.reshape(stacked, (6, 4)))" in rewritten, rewritten
+    assert "res = res.reshape((24,))" in rewritten, rewritten
+    outputs = []
+    for text in (src, rewritten):
+        scope = {"np": np}
+        run_source(text, scope)
+        out = np.zeros(24)
+        scope["k"](np.arange(8, dtype=np.float64).reshape(2, 4), out)
+        outputs.append(out)
+    assert np.array_equal(*outputs), rewritten
 
 
 def test_swapaxes_becomes_the_transpose_dace_does_have() -> None:
@@ -1328,7 +1363,7 @@ def test_a_logical_sparse_matrix_is_lowered_onto_its_own_buffers(short: str) -> 
     assert "A_data" in src
 
 
-@pytest.mark.parametrize("short", ["dwt2d", "daubechies_dwt2d"])
+@pytest.mark.parametrize("short", ["dwt2d", "dwt2d_daubechies"])
 def test_the_wavelet_lattice_spells_both_halves_off_one_pair_count(short: str) -> None:
     """``b[:, 0::2]`` and ``b[:, 1::2]`` have extents ceil(s/2) and ceil((s-1)/2). They are equal
     only for even s -- which the manifest constrains but a symbolic-shape backend cannot see, so it
@@ -1372,7 +1407,7 @@ def test_scalar_used_only_as_a_body_extent_is_promoted_to_a_symbol() -> None:
     lenet stopped spelling its fc1 extent a second way -- see
     :func:`test_lenet_fc1_contraction_extent_matches_the_declared_weight_shape`.
     """
-    kir, src = emit_("velocity_tendencies")
+    kir, src = emit_("icon_velocity_tendencies")
     progs = [
         n
         for n in ast.walk(ast.parse(src))
@@ -1722,7 +1757,7 @@ def test_a_negative_slice_bound_counts_from_the_end_of_its_axis() -> None:
     extents = sliced_extents(ast.parse(subscript, mode="eval").body, {"Q": ["N", "M", "L", "K"]}, set())
     sizes = {"N": 7, "M": 6, "L": 5, "K": 4}
     Q = np.zeros(tuple(sizes.values()))
-    assert tuple(eval(token, sizes) for token in extents) == eval(subscript).shape
+    assert tuple(eval(token, sizes) for token in extents) == eval(subscript, {"Q": Q}).shape
     assert sliced_extents(ast.parse("Q[1:-k]", mode="eval").body, {"Q": ["N"]}, {"k"}) is None
 
 
@@ -1911,8 +1946,8 @@ def test_a_manifest_name_only_a_declared_shape_spells_is_frozen_to_its_value() -
     broadcast ``height - kernel_size + 1`` into ``height - dilation * (kernel_size - 1)`` and
     refuses. One quantity, two spellings: freezing one and not the other is what made it
     unprovable."""
-    assert kir_for("conv_depthwise_separable_2d").shape_only_consts == {"dilation": 1}
-    unused, text = emit_("conv_depthwise_separable_2d")
+    assert kir_for("dwsconv2d").shape_only_consts == {"dilation": 1}
+    unused, text = emit_("dwsconv2d")
     assert "dilation" not in set(re.findall(r"[A-Za-z_]\w*", text)), (
         "a name only a declared shape spells must reach the module as its literal, not a dc.symbol"
     )
@@ -1928,7 +1963,7 @@ def test_the_frozen_declared_extent_is_the_one_the_body_computes() -> None:
     pytest.importorskip("dace")
     import dace as dc
 
-    kir = freeze_shape_only_parameters(freeze_pinned_extent_scalars(kir_for("conv_depthwise_separable_2d")))
+    kir = freeze_shape_only_parameters(freeze_pinned_extent_scalars(kir_for("dwsconv2d")))
     annotation = array_annotation(next(a for a in kir.arrays if a.name == "out"))
     scope = {
         "dc": dc,
@@ -1949,12 +1984,12 @@ def test_a_shape_name_the_body_also_reads_is_left_symbolic() -> None:
     """The freeze is sound only because nothing else can observe the name. A manifest name the
     kernel READS is a real parameter -- pinned or not -- and baking its value in is a miscompile, so
     ``kernel_size`` stays a dc.symbol in the very kernel the freeze fires on."""
-    assert not kir_for("conv_depthwise_separable_2d").shape_only_consts.keys() & {
+    assert not kir_for("dwsconv2d").shape_only_consts.keys() & {
         "kernel_size",
         "height",
         "width",
     }
-    assert "kernel_size = dc.symbol('kernel_size'" in emit_("conv_depthwise_separable_2d")[1]
+    assert "kernel_size = dc.symbol('kernel_size'" in emit_("dwsconv2d")[1]
 
 
 def test_a_shape_only_extent_is_frozen_in_the_kernel_body_as_well_as_its_declarations() -> None:
@@ -2115,3 +2150,60 @@ def test_ls3df_eighs_on_real_blocks_lower_to_the_real_jacobi() -> None:
     unused, text = emit_("ls3df_scf")
     assert "__eigh" in text
     assert eigh_accessor_lines(text) == []
+
+
+@pytest.mark.parametrize(
+    ("src", "flipped"),
+    [
+        ("x[::-1]", "np.flip(x, axis=0)"),
+        ("x[:, ::-1]", "np.flip(x, axis=1)"),
+        ("x[1:3, :, ::-1]", "np.flip(x[1:3], axis=2)"),
+        ("x[2, ::-1]", "np.flip(x[2], axis=0)"),
+        ("x[:, 3:0:-1]", "np.flip(x[:, 1:4], axis=1)"),
+        ("x[:, 2::-1, ::-1]", "np.flip(x[:, :3], axis=(1, 2))"),
+        ("x[:, :1:-1]", "np.flip(x[:, 2:], axis=1)"),
+    ],
+)
+def test_a_reversed_read_is_a_flip_of_the_positive_step_slice(src: str, flipped: str) -> None:
+    """dace refuses a negative step. Every reversed axis reads its elements as the ascending slice
+    flipped along that axis -- the tuple form included (cumsum_reverse's ``x[::-1, :]``,
+    convt2d_gap_bias_lse_sum_mul's ``w[:, :, ::-1, ::-1]``), with no-op trailing ``:`` dropped."""
+    out = ast.unparse(DesugarReverseSlice().visit(ast.parse(src, mode="eval")))
+    assert out == flipped
+    x = np.arange(60.0).reshape(3, 4, 5)
+    assert np.array_equal(eval(src, {"x": x}), eval(out, {"x": x, "np": np}))  # noqa: S307 - literal test strings
+
+
+@pytest.mark.parametrize("src", ["x[i, ::-1]", "x[:, -1::-1]", "x[::-2]", "x[None, ::-1]"])
+def test_a_reversed_read_the_ascending_slice_cannot_spell_is_kept(src: str) -> None:
+    """A variable index may be an index array (axis numbering unknown), a negative bound counts from
+    the end, and only step ``-1`` reverses exactly: those stay, and dace refuses them loudly."""
+    assert ast.unparse(DesugarReverseSlice().visit(ast.parse(src, mode="eval"))) == src
+
+
+@pytest.mark.parametrize(
+    ("src", "folded"),
+    [("np.sqrt(2.0)", "1.4142135623730951"), ("np.exp(-1.0)", "0.36787944117144233"), ("np.log(0.0)", "np.log(0.0)")],
+)
+def test_numpy_math_on_a_literal_folds_to_a_weak_python_float(src: str, folded: str) -> None:
+    """``x / np.sqrt(2.0)`` is float64 in numpy (a strong numpy scalar) and in dace; an opmath kernel
+    computes it in the run precision, as PyTorch does with a Python float. A domain error stays."""
+    assert ast.unparse(FoldLiteralMath().visit(ast.parse(src, mode="eval"))) == folded
+
+
+def test_manifest_constraints_over_sizes_are_asserted_with_pinned_knobs_folded() -> None:
+    """dace reads an ``assert`` over its symbols as a relation its extent proofs use (unet_softmax's
+    ``height % 16 == 0``, a grouped convolution's ``out_channels % groups == 0`` with ``groups`` pinned to 4); a
+    constraint naming a free knob or a scalar is not a fact of the sizes and is left out."""
+    rendered = RenderedProgram(
+        name="kernel",
+        params=[],
+        body=[],
+        symbol_names=["height", "out_ch"],
+        symbol_defs=[],
+        renames={"out_channels": "out_ch"},
+        pinned={"groups": 4},
+        needs_complex=False,
+    )
+    constraints = ["height % 16 == 0", "out_channels % groups == 0", "alpha > 0", "groups > 1"]
+    assert size_assertions(constraints, rendered) == ["assert height % 16 == 0", "assert out_ch % 4 == 0"]
