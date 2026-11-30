@@ -50,6 +50,10 @@ def call_expander(
     blas_float: str | None = None,
     extent_values: dict[str, int] | None = None,
     blas_complex: bool = False,
+    element_dtypes: dict[str, str] | None = None,
+    opmath: bool = False,
+    sort_library: bool = False,
+    lapack_library: bool = False,
 ) -> list[ast.stmt]:
     """Adapter: pass ``keywords``/``local_dtypes``/``fresh_local_allocs``/``library`` to
     expanders that accept them, else call with the legacy signature. The two
@@ -59,7 +63,9 @@ def call_expander(
     ``expand_ifft``/``expand_fftn``/``expand_ifftn`` are its other consumer, see
     FFT_LIBRARY_MARKER). ``blas_float`` is the float of the gemm a BLAS target renders (None: no BLAS),
     ``extent_values`` the compile-time integer behind a shape token (a pinned knob), ``blas_complex`` whether
-    that gemm also takes complex operands.
+    that gemm also takes complex operands, ``element_dtypes`` every array's element dtype (a scan picks its carry
+    from its target's), ``opmath`` the kernel's arithmetic on narrow floats (:attr:`KernelIR.opmath`),
+    ``sort_library`` whether the target renders SORT_LIBRARY_MARKER.
     """
     sig = inspect.signature(expander)
     params = sig.parameters
@@ -82,6 +88,14 @@ def call_expander(
         extras["blas_complex"] = blas_complex
     if "extent_values" in params and extent_values is not None:
         extras["extent_values"] = extent_values
+    if "element_dtypes" in params and element_dtypes is not None:
+        extras["element_dtypes"] = element_dtypes
+    if "opmath" in params:
+        extras["opmath"] = opmath
+    if "sort_library" in params:
+        extras["sort_library"] = sort_library
+    if "lapack_library" in params:
+        extras["lapack_library"] = lapack_library
     return expander(target, args, shape_table, **extras)
 
 
@@ -126,6 +140,7 @@ ELEMENT_WRITE_EXPANDERS = {
     ("np", "abs"),
     ("np", "absolute"),
     ("np", "sort"),
+    ("np", "argsort"),
     ("np", "histogram"),
     ("np", "linalg.inv"),
     ("np", "linalg.solve"),
@@ -352,13 +367,16 @@ class LibNodeRewriter(ast.NodeTransformer):
         "fft_library_nd",
         "fresh_local_allocs",
         "known_arrays",
+        "lapack_library",
         "local_dtypes",
         "matmul_temps",
         "native_call",
         "native_dtypes",
+        "opmath",
         "scalar_call_temps",
         "scalar_helpers",
         "shape_table",
+        "sort_library",
         "sparse",
     )
 
@@ -378,8 +396,13 @@ class LibNodeRewriter(ast.NodeTransformer):
         blas_float: str = BLAS_LOWERING_FLOAT,
         extent_values: dict[str, int] | None = None,
         blas_complex: bool = False,
+        opmath: bool = False,
+        sort_library: bool = False,
+        lapack_library: bool = False,
     ) -> None:
         self.shape_table = shape_table
+        #: The kernel's arithmetic on narrow floats (:attr:`KernelIR.opmath`), for the expanders that read it.
+        self.opmath = opmath
         #: Kernel helpers emitted as by-value SCALAR functions. A call to one is rank 0 whatever
         #: its array arguments are, and the generic extent sizer reads an unrecognised call as
         #: elementwise -- which sizes a reduction's result like the array it reduces.
@@ -401,6 +424,10 @@ class LibNodeRewriter(ast.NodeTransformer):
         self.fft_library = fft_library
         #: Target also renders a batched / N-D np.fft.* as FFTN_LIBRARY_MARKER (numpyto_c only).
         self.fft_library_nd = fft_library_nd
+        #: Target renders np.sort / np.argsort as SORT_LIBRARY_MARKER (C, C++, Fortran).
+        self.sort_library = sort_library
+        #: Target renders np.linalg.solve as SOLVE_LIBRARY_MARKER (LAPACK ?gesv, numpyto_c only).
+        self.lapack_library = lapack_library
         #: Target's "I render this numpy call myself" predicate. A call it claims is left
         #: UNEXPANDED so the emitter can use its own intrinsic -- Fortran's SUM/MAXVAL/NORM2 --
         #: instead of the loop nest every target would otherwise get. Default: claims nothing.
@@ -444,6 +471,7 @@ class LibNodeRewriter(ast.NodeTransformer):
         return self.blas_float if self.blas else None
 
     def hoist_value(self, value: ast.expr) -> tuple[ast.expr, list[ast.stmt]]:
+        """Hoist the library calls and matmuls out of ``value``; return it and the hoisted statements."""
         # First hoist registered library-node calls, so e.g. ``A[i, j] -=
         # np.dot(A[i, :j], A[j, :j])`` becomes ``__cb1 = np.dot(...); A[i, j]
         # -= __cb1`` -- the next matmul hoist + expansion passes then handle
@@ -511,6 +539,11 @@ class LibNodeRewriter(ast.NodeTransformer):
                 src = self.shape_table.get(rhs_call.args[0].id)
                 if src is not None:
                     self.shape_table[target_id] = tuple(src)
+            # Its dtype too, for the same reason: an untyped local reads as real to the matmul hoist, so a complex
+            # product built from it reached a real gemm (eigh_generalized's ``bu`` and ``scaled``).
+            dtype_of = constructor_dtype_source(rhs_call, np_attr)
+            if dtype_of is not None and dtype_of in self.local_dtypes:
+                self.local_dtypes.setdefault(target_id, self.local_dtypes[dtype_of])
             return
         if rhs_call is not None and np_attr in {"reshape", "repeat", "transpose"}:
             # Shape-CHANGING ops: ``iter_extent_of`` would report the source operand's extent. A
@@ -555,10 +588,14 @@ class LibNodeRewriter(ast.NodeTransformer):
             if target_id not in self.local_dtypes:
                 self.local_dtypes[target_id] = "int64"
             return
+        if isinstance(rhs, ast.Subscript) and isinstance(rhs.value, ast.Name) and rhs.value.id in self.local_dtypes:
+            # A slice or gather has its base's dtype (as harvest_assign): a bf16 slice untagged reads as a gemm operand.
+            self.local_dtypes.setdefault(target_id, self.local_dtypes[rhs.value.id])
         if target_id not in self.local_dtypes and reads_complex(rhs, self.local_dtypes):
             self.local_dtypes[target_id] = "complex128"
 
     def visit_Assign(self, node: ast.Assign) -> ast.AST | list[ast.stmt]:
+        """Lower an assignment whose value holds library calls."""
         # Captured BEFORE any rewriting: once the RHS is hoisted its arguments are temps, and the
         # note is meant to read as the numpy the kernel was written in.
         numpy_text = ast.unparse(node.value)
@@ -616,21 +653,7 @@ class LibNodeRewriter(ast.NodeTransformer):
         if self.target_renders(key, call):
             return node
         try:
-            expanded = call_expander(
-                expander,
-                target,
-                call.args,
-                call.keywords,
-                self.shape_table,
-                local_dtypes=self.local_dtypes,
-                fresh_local_allocs=self.fresh_local_allocs,
-                dim_aliases=self.dim_aliases,
-                library=self.fft_library,
-                library_nd=self.fft_library_nd,
-                blas_float=self.gemm_float,
-                extent_values=self.extent_values,
-                blas_complex=self.blas_complex,
-            )
+            expanded = self.expand(expander, target, call)
         except NotImplementedError:
             return None
         if key in ELEMENT_WRITE_EXPANDERS and target.id in self.shape_table and target.id not in self.known_arrays:
@@ -669,22 +692,31 @@ class LibNodeRewriter(ast.NodeTransformer):
         if key not in SLICE_TARGET_EXPANDERS:
             return None
         try:
-            return call_expander(
-                NP_CALL_EXPANDERS[key],
-                node.targets[0],
-                node.value.args,
-                node.value.keywords,
-                self.shape_table,
-                local_dtypes=self.local_dtypes,
-                fresh_local_allocs=self.fresh_local_allocs,
-                library=self.fft_library,
-                library_nd=self.fft_library_nd,
-                blas_float=self.gemm_float,
-                extent_values=self.extent_values,
-                blas_complex=self.blas_complex,
-            )
+            return self.expand(NP_CALL_EXPANDERS[key], node.targets[0], node.value)
         except NotImplementedError:
             return None
+
+    def expand(self, expander: Callable, target: ast.expr, call: ast.Call) -> list[ast.stmt]:
+        """``target = call`` through ``expander``, handed this target's tables and library choices."""
+        return call_expander(
+            expander,
+            target,
+            call.args,
+            call.keywords,
+            self.shape_table,
+            local_dtypes=self.local_dtypes,
+            fresh_local_allocs=self.fresh_local_allocs,
+            dim_aliases=self.dim_aliases,
+            library=self.fft_library,
+            library_nd=self.fft_library_nd,
+            blas_float=self.gemm_float,
+            extent_values=self.extent_values,
+            blas_complex=self.blas_complex,
+            element_dtypes=self.native_dtypes,
+            opmath=self.opmath,
+            sort_library=self.sort_library,
+            lapack_library=self.lapack_library,
+        )
 
     def target_renders(self, key: tuple[str, str] | None, call: ast.Call) -> bool:
         """The target claims this call as its own intrinsic, so leave it unexpanded.
@@ -718,21 +750,7 @@ class LibNodeRewriter(ast.NodeTransformer):
                     continue
                 if expander is not None:
                     try:
-                        expanded = call_expander(
-                            expander,
-                            stmt.targets[0],
-                            stmt.value.args,
-                            stmt.value.keywords,
-                            self.shape_table,
-                            local_dtypes=self.local_dtypes,
-                            fresh_local_allocs=self.fresh_local_allocs,
-                            dim_aliases=self.dim_aliases,
-                            library=self.fft_library,
-                            library_nd=self.fft_library_nd,
-                            blas_float=self.gemm_float,
-                            extent_values=self.extent_values,
-                            blas_complex=self.blas_complex,
-                        )
+                        expanded = self.expand(expander, stmt.targets[0], stmt.value)
                         # Same note as the direct path: the hoister split ``out = f(np.sum(a))`` into
                         # a temp assign, and it is THIS statement that becomes the loop nest.
                         tag_numpy_origin(expanded, ast.unparse(stmt.value))
@@ -778,9 +796,11 @@ class LibNodeRewriter(ast.NodeTransformer):
         return out
 
     def visit_If(self, node: ast.If) -> ast.AST | list[ast.stmt]:
+        """Hoist a library call out of an ``if`` test."""
         return self.hoist_test_call(node)
 
     def visit_While(self, node: ast.While) -> ast.AST | list[ast.stmt]:
+        """Refuse a while test that would hoist a library call above the loop."""
         hoisted = self.hoist_test_call(node)
         if isinstance(hoisted, list):
             raise NotImplementedError(
@@ -803,12 +823,27 @@ class LibNodeRewriter(ast.NodeTransformer):
         return node
 
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST | list[ast.stmt]:
+        """Lower an augmented assignment whose value holds library calls."""
         self.generic_visit(node)
         node.value, prelude = self.hoist_value(node.value)
         prelude = self.lower_prelude_calls(prelude)
         retargeted = retarget_scalar_accumulator(node, prelude)
         if retargeted is not None:
             return retargeted
+        if prelude:
+            return [*prelude, node]
+        return node
+
+    def visit_Return(self, node: ast.Return) -> ast.AST | list[ast.stmt]:
+        """A kept helper's ``return <value>``: a registered call in it is hoisted and lowered as an
+        assignment's is. ``return -np.mean(log_probs[rows, targets])`` reached the backend whole:
+        C refused the bare ``np.mean``, and Fortran rendered the zipped gather as an outer-product
+        section (cross_entropy_loss)."""
+        if node.value is None:
+            return node
+        self.generic_visit(node)
+        node.value, prelude = self.hoist_value(node.value)
+        prelude = self.lower_prelude_calls(prelude)
         if prelude:
             return [*prelude, node]
         return node
@@ -838,3 +873,19 @@ def canonicalize_call_assign(node: ast.Assign) -> None:
         inner = node.value.value
         if numpy_call_key(inner) in {("np", "linalg.lstsq"), ("np", "histogram")}:
             node.value = inner
+
+
+def constructor_dtype_source(call: ast.Call, np_attr: str) -> str | None:
+    """The array whose dtype a ``np.zeros``-family constructor takes: the ``x`` of an explicit ``x.dtype`` argument
+    (second positional or ``dtype=``), else a ``_like`` form's source array; None for any other spelling (a literal
+    dtype is the ZerosRewriter's)."""
+    explicit = next((kw.value for kw in call.keywords if kw.arg == "dtype"), None)
+    if explicit is None and len(call.args) >= 2:
+        explicit = call.args[1]
+    if explicit is not None:
+        if isinstance(explicit, ast.Attribute) and explicit.attr == "dtype" and isinstance(explicit.value, ast.Name):
+            return explicit.value.id
+        return None
+    if np_attr.endswith("_like") and call.args and isinstance(call.args[0], ast.Name):
+        return call.args[0].id
+    return None

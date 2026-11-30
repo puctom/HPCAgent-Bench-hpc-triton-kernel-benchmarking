@@ -11,12 +11,13 @@ import time
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
-from hpcagent_bench import modules, phase_clock
+from hpcagent_bench import framework_cache, modules, phase_clock
+from hpcagent_bench.cache_files import write_atomic
 from hpcagent_bench.categories import Language
 from hpcagent_bench.columns import FRAMEWORKS
-from hpcagent_bench.frameworks.errors import NotSupportedByFramework
+from hpcagent_bench.frameworks.errors import NotSupportedByFramework, ToolMissing
 from hpcagent_bench.frameworks.framework import MS_PER_S, native_column_languages
-from hpcagent_bench.languages import LANG_EXT
+from hpcagent_bench.languages import LANG_EXT, compiler_driver, resolve_compiler
 from hpcagent_bench.vocabulary import Transform
 
 if TYPE_CHECKING:
@@ -28,13 +29,14 @@ __all__ = [
     "FRAMEWORK_FLAGS",
     "FRAMEWORK_LANG",
     "PPCG_FRAMEWORKS",
-    "NativeKernel",
     "SO_CACHE",
+    "NativeKernel",
     "assert_autopar_capable",
     "binds_double",
     "framework_extra_flags",
     "index_rebase",
     "load_backend_so",
+    "missing_compiler",
     "native_sources",
     "wrap_kernel",
 ]
@@ -77,7 +79,7 @@ def native_sources(cpp_backend: pathlib.Path, short: str, framework: str) -> lis
     if column.transform is Transform.POLYGEIST:
         from hpcagent_bench.polyhedral import polygeist as polygeist_transform
 
-        return polygeist_transform.transformed_sources(cpp_backend, short, column.arch.text)
+        return polygeist_transform.transformed_sources(cpp_backend, short)
     ext = LANG_EXT[FRAMEWORK_LANG[framework]]
     return [cpp_backend / f"{short}_fp64.{ext}", cpp_backend / f"{short}_fp32.{ext}"]
 
@@ -115,10 +117,25 @@ def assert_autopar_capable(framework: str, short: str) -> None:
         )
 
 
+def missing_compiler(framework: str) -> str:
+    """Why ``framework``'s forced compiler cannot run here, or ``""``; never a fallback to another driver."""
+    block = FRAMEWORK_COMPILER.get(framework)
+    if block is None:
+        return ""
+    driver = compiler_driver(block)
+    if resolve_compiler(driver) is None:
+        return f"{driver} (compilers.yaml block {block!r}) is not installed on this host, or is too old"
+    return ""
+
+
 def ensure_built(cpp_backend: pathlib.Path, short: str, framework: str) -> pathlib.Path:
     """Lazily compile + link ``lib<short>_<framework>.so`` from the framework's per-precision sources; a cached
     ``.so`` is reused only while NEWER than every source (its name does not say which sources built it)."""
-    assert_autopar_capable(framework, short)
+    problem = missing_compiler(framework)
+    if problem:
+        raise ToolMissing(framework, short, problem)
+    with phase_clock.unmeasured():  # a host probe, run once per process: no part of this kernel's build
+        assert_autopar_capable(framework, short)
     lang = FRAMEWORK_LANG[framework]
     so_name = f"lib{short}_{framework}.so"
     bd = cpp_backend / "build"
@@ -135,10 +152,13 @@ def ensure_built(cpp_backend: pathlib.Path, short: str, framework: str) -> pathl
             f"{so_name} (generation from {short}_numpy.py did not run or failed)"
         )
     if so.exists() and so.stat().st_mtime >= max(p.stat().st_mtime for _, p in sources):
+        # A reused library is credited the seconds its build took, as every framework cache hit is.
+        framework_cache.credit_production(so, phase_clock.Phase.COMPILE)
         return so
     bd.mkdir(exist_ok=True)
     extra = framework_extra_flags(framework)
     # Built in a private directory and renamed into place, so a concurrent dlopen never sees a half-linked file.
+    started = time.perf_counter()
     with tempfile.TemporaryDirectory(dir=bd) as private, phase_clock.phase(phase_clock.Phase.COMPILE):
         staged = pathlib.Path(private) / so_name
         for cmd in build_kernel_lib_commands(
@@ -150,6 +170,7 @@ def ensure_built(cpp_backend: pathlib.Path, short: str, framework: str) -> pathl
         ):
             subprocess.check_call(cmd)
         os.replace(staged, so)
+    write_atomic(framework_cache.seconds_path(so), f"{time.perf_counter() - started:.6f}".encode())
     return so
 
 
@@ -166,7 +187,7 @@ def load_backend_so(wrapper_file: str, short: str, framework: str) -> ctypes.CDL
     return cdll
 
 
-def _ctype_for(dtype: "DTypeLike") -> type:
+def pointee_ctype(dtype: "DTypeLike") -> type:
     """ctypes type to POINT AT for an array of ``dtype`` (a complex array uses its real component's type);
     by-value complex stays refused."""
     import numpy as np
@@ -191,7 +212,7 @@ def ctype_arg(a: Any, fcty: type, int_ctype: type) -> type:  # noqa: ANN401
     import numpy as np
 
     if isinstance(a, np.ndarray) or is_device_array(a):
-        return ctypes.POINTER(_ctype_for(a.dtype))
+        return ctypes.POINTER(pointee_ctype(a.dtype))
     if isinstance(a, (int, np.integer)):
         return int_ctype
     if isinstance(a, (float, np.floating)):
@@ -204,10 +225,10 @@ def to_ctypes(arg: Any, fcty: type, int_ctype: type) -> object:  # noqa: ANN401
     import numpy as np
 
     if isinstance(arg, np.ndarray):
-        return arg.ctypes.data_as(ctypes.POINTER(_ctype_for(arg.dtype)))
+        return arg.ctypes.data_as(ctypes.POINTER(pointee_ctype(arg.dtype)))
     # A cupy array (ppcg_hip's device-resident copy_func): the .so gets its DEVICE pointer (abi_contract.md Sec. 10).
     if is_device_array(arg):
-        return ctypes.cast(arg.data.ptr, ctypes.POINTER(_ctype_for(arg.dtype)))
+        return ctypes.cast(arg.data.ptr, ctypes.POINTER(pointee_ctype(arg.dtype)))
     if isinstance(arg, (int, np.integer)):
         return int_ctype(int(arg))
     if isinstance(arg, (float, np.floating)):
@@ -243,12 +264,15 @@ def binds_double(args: Sequence[Any]) -> bool:
 
 class NativeKernel:
     """A native build's Python entry: ``ms`` is the last call's ctypes call alone, in ms (argument marshalling and
-    the index rebase excluded), None until a call completes; :meth:`NativeFramework.stop_timer` reports it."""
+    the index rebase excluded), None until a call completes; :meth:`NativeFramework.stop_timer` reports it.
+    ``load`` builds and loads the library, which the first call otherwise does: :meth:`NativeFramework.build_call`
+    runs it where the phase clock measures the build."""
 
-    __slots__ = ("call", "ms")
+    __slots__ = ("call", "load", "ms")
 
-    def __init__(self, call: Callable[..., None]) -> None:
+    def __init__(self, call: Callable[..., None], load: Callable[[], None]) -> None:
         self.call = call
+        self.load = load
         self.ms: float | None = None
 
     def __call__(self, *args: Any) -> None:  # noqa: ANN401
@@ -258,8 +282,6 @@ class NativeKernel:
 def wrap_kernel(wrapper_file: str, short: str, framework: str, kernel: str) -> NativeKernel:
     """Build a Python callable for a native ``framework`` build of ``short``: ``wrapper_file`` locates the build
     directory, ``short`` names the artifact stem, ``kernel`` the manifest (all three from ``autogen.wrapper_src``)."""
-    import numpy as np
-
     if framework not in FRAMEWORK_LANG:
         raise ValueError(f"unknown native framework {framework!r}; known: {sorted(FRAMEWORK_LANG)}")
     state: dict[str, Any] = {
@@ -269,11 +291,11 @@ def wrap_kernel(wrapper_file: str, short: str, framework: str, kernel: str) -> N
         "rebase": index_rebase(kernel, framework),
     }
 
-    from hpcagent_bench.dtypes import ctype_for as _registry_ctype
+    from hpcagent_bench.dtypes import ctype_for
 
-    _int_ctype = _registry_ctype("int")  # canonical symbol type (int64)
+    int_ctype = ctype_for("int")  # canonical symbol type (int64)
 
-    def _ensure_loaded() -> None:
+    def ensure_loaded() -> None:
         if state["loaded"]:
             return
         so = load_backend_so(wrapper_file, short, framework)
@@ -287,7 +309,7 @@ def wrap_kernel(wrapper_file: str, short: str, framework: str, kernel: str) -> N
         state["loaded"] = True
 
     def call(*args: Any) -> None:  # noqa: ANN401
-        _ensure_loaded()
+        ensure_loaded()
         is_double = binds_double(args)
         fptype = "fp64" if is_double else "fp32"
         fcty = ctypes.c_double if is_double else ctypes.c_float
@@ -295,14 +317,14 @@ def wrap_kernel(wrapper_file: str, short: str, framework: str, kernel: str) -> N
         if sym is None:
             raise RuntimeError(f"{short} ({framework}): no symbol for {fptype}")
         if fptype not in state["bound"]:
-            argtypes = [ctype_arg(a, fcty, _int_ctype) for a in args]
+            argtypes = [ctype_arg(a, fcty, int_ctype) for a in args]
             sym.argtypes = argtypes
             sym.restype = None
             state["bound"].add(fptype)
-        c_args = [to_ctypes(a, fcty, _int_ctype) for a in args]
+        c_args = [to_ctypes(a, fcty, int_ctype) for a in args]
         # In place, then undone: outputs are read back from these very arrays (an index buffer included).
         deltas = state["rebase"]
-        for arg, delta in zip(args, deltas):
+        for arg, delta in zip(args, deltas, strict=False):
             if delta:
                 arg += delta
         try:
@@ -310,9 +332,9 @@ def wrap_kernel(wrapper_file: str, short: str, framework: str, kernel: str) -> N
             sym(*c_args)
             kernel_entry.ms = (time.perf_counter() - start) * MS_PER_S
         finally:
-            for arg, delta in zip(args, deltas):
+            for arg, delta in zip(args, deltas, strict=False):
                 if delta:
                     arg -= delta
 
-    kernel_entry = NativeKernel(call)
+    kernel_entry = NativeKernel(call, ensure_loaded)
     return kernel_entry

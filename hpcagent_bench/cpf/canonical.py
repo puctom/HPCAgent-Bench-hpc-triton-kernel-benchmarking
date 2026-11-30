@@ -6,6 +6,7 @@ this module's bytes) and cached; a hit and a fresh entry are both loaded from th
 import importlib
 import os
 import pathlib
+import re
 import tempfile
 import time
 import urllib.parse
@@ -17,8 +18,8 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import pydantic
 
 from hpcagent_bench import array_facts, framework_cache, modules, paths, phase_clock
-from hpcagent_bench.cpf import cache as cpf_cache
 from hpcagent_bench.cache_files import file_sha256
+from hpcagent_bench.cpf import cache as cpf_cache
 from hpcagent_bench.cpf.cache import RenderVerdict, Role, Target
 from hpcagent_bench.spec import BenchSpec
 from hpcagent_bench.support.bindings.contract import binding_from_spec
@@ -27,6 +28,7 @@ from hpcagent_bench.translators.numpyto_common.naming import fptype_tag
 __all__ = [
     "DACE_PATH_VARIABLES",
     "IMPL_POSTFIXES",
+    "PARSE_SIMPLIFY",
     "DirInfo",
     "DirectUrl",
     "RenderFailure",
@@ -143,12 +145,38 @@ def commit_of(record: DirectUrl | Mapping[str, Any]) -> str:
     return ""
 
 
+#: DaCe extended's distribution, then a developer's DaCe checkout (spcl/dace installs as ``dace``).
+DACE_DISTRIBUTIONS = ("dace-extended", "dace")
+RELEASED_COMMIT = re.compile(r'^__commit__ = "([0-9a-f]{40})"$', re.MULTILINE)
+
+
+def installed_dace() -> metadata.Distribution:
+    """The installed DaCe: the dace-extended release, else a ``dace`` checkout; PackageNotFoundError when neither."""
+    for name in DACE_DISTRIBUTIONS:
+        try:
+            return metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            continue
+    raise metadata.PackageNotFoundError(DACE_DISTRIBUTIONS[0])
+
+
+def released_commit(dist: metadata.Distribution) -> str:
+    """The spcl/dace commit a dace-extended release records as ``dace.__commit__``, or "" (a checkout records none)."""
+    version_file = pathlib.Path(str(dist.locate_file("dace/version.py")))
+    if not version_file.is_file():
+        return ""
+    match = RELEASED_COMMIT.search(version_file.read_text())
+    return "" if match is None else match.group(1)
+
+
 def dace_commit() -> str:
-    """The installed dace's commit (keys every cache entry); refused when none is recorded."""
-    record = metadata.distribution("dace").read_text("direct_url.json")
-    commit = commit_of(DirectUrl.model_validate_json(record)) if record else ""
+    """The installed DaCe's spcl/dace commit (keys every cache entry): what a release records, else the commit its
+    ``direct_url.json`` names (a git install, or an editable checkout's HEAD); refused when neither names one."""
+    dist = installed_dace()
+    record = dist.read_text("direct_url.json")
+    commit = released_commit(dist) or (commit_of(DirectUrl.model_validate_json(record)) if record else "")
     if not commit:
-        raise RuntimeError("the installed dace names no git commit (direct_url.json); the CPF cache keys on its commit")
+        raise RuntimeError("the installed DaCe names no spcl/dace commit; the CPF cache keys on it")
     return commit
 
 
@@ -231,10 +259,10 @@ def emit_program(spec: BenchSpec) -> pathlib.Path | RenderFailure:
     status = autogen.emit_targets(spec, ["dace"]).get("dace", "")
     if status.startswith("fail"):
         return RenderFailure(RenderVerdict.NOEMIT, status)
-    return paths.BENCHMARKS / spec.relative_path / f"{spec.module_name}_dace.py"
+    return spec.sibling("_dace.py")
 
 
-def bind_precision(precision: str) -> None:
+def bind_precision(precision: str | None) -> None:
     """Bind the precision globals every generated impl annotates; unbound, the import fails on ``None[...]``."""
     import dace
 
@@ -252,6 +280,11 @@ def bind_precision(precision: str) -> None:
     dace_framework.dc_complex_float = dace.complex128 if prec is Precision.FP64 else dace.complex64
 
 
+#: Whether a kernel is simplified at parse, for the CPF cache and the dace canon column alike: the form agents are
+#: shown is the one the canon column measures.
+PARSE_SIMPLIFY = True
+
+
 def parse_program(spec: BenchSpec, impl: pathlib.Path, precision: str) -> "SDFG | RenderFailure":
     """Step 2: the entry program's parsed SDFG, or the ``noprogram`` verdict."""
     bind_precision(precision)
@@ -260,7 +293,7 @@ def parse_program(spec: BenchSpec, impl: pathlib.Path, precision: str) -> "SDFG 
     if prog is None:
         return RenderFailure(RenderVerdict.NOPROGRAM)
     array_facts.apply_to_program(spec, prog)
-    sdfg = prog.to_sdfg(simplify=True)
+    sdfg = prog.to_sdfg(simplify=PARSE_SIMPLIFY)
     fold_closure_arrays(prog, sdfg)
     return sdfg
 
@@ -317,16 +350,25 @@ def canonicalize_for(
     small: frozenset[str] = frozenset(),
     nonnegative: frozenset[str] = frozenset(),
     positive: frozenset[str] = frozenset(),
+    stats: dict[str, object] | None = None,
 ) -> None:
     """Step 3, in place: declare ``small``, ``positive`` and ``nonnegative`` symbols (others have unknown sign), canonicalize,
     offload on GPU, then finalize. Without the finalize tail the unit renders SEQUENTIAL; finalize rejects a GPU
-    graph never offloaded."""
+    graph never offloaded. A ``stats`` dict is filled with canonicalize's record: the stage that settled each loop
+    and the seconds spent, in total and inside Z3 and isl."""
     from dace.transformation.passes.canonicalize.finalize import finalize_for_target, offload_to_gpu
     from dace.transformation.passes.canonicalize.pipeline import canonicalize
 
     declare_small(sdfg, small)
     declare_positive(sdfg, positive)
-    canonicalize(sdfg, validate=True, validate_all=False, target=target.text, nonnegative_symbols=sorted(nonnegative))
+    canonicalize(
+        sdfg,
+        validate=True,
+        validate_all=False,
+        target=target.text,
+        nonnegative_symbols=sorted(nonnegative),
+        stats=stats,
+    )
     if target is Target.GPU:
         offload_to_gpu(sdfg)
     finalize_for_target(sdfg, target.text, validate=True)

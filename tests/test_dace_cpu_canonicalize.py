@@ -4,7 +4,6 @@
 ``SDFG.openmp_array_reductions`` is set, and ``auto_optimize`` (the control) never sets it."""
 
 import copy
-import dataclasses
 import pathlib
 import types
 from typing import cast
@@ -13,6 +12,7 @@ import dace
 import pytest
 
 from hpcagent_bench.cpf import canonical as cpf_canonical
+from hpcagent_bench.cpf.cache import CACHE_ENV as CPF_CACHE_ENV
 from hpcagent_bench.frameworks import Benchmark
 from hpcagent_bench.frameworks.dace_framework import DaceFramework, pipeline_canonicalize
 from hpcagent_bench.spec import BenchSpec
@@ -30,6 +30,14 @@ def make_base_sdfg() -> dace.SDFG:
 
 
 def test_cpu_canonicalize_runs_the_fork_canonicalize_pipeline(base_sdfg: dace.SDFG) -> None:
+    import dace.transformation.auto.auto_optimize as dace_auto_opt
+
+    # The control: auto_optimize never sets the marker, or a True default would make the check below vacuous.
+    dace_auto_opt.auto_optimize(copy.deepcopy(base_sdfg), dace.dtypes.DeviceType.CPU, symbols={})
+    assert not any(sd.openmp_array_reductions for sd in base_sdfg.all_sdfgs_recursive()), (
+        "openmp_array_reductions is already set before canonicalize runs, so it cannot tell the "
+        "two pipelines apart -- pick a different marker"
+    )
     ctx = DaceFramework("dace_cpu_canon").build_context()
     assert ctx.device is dace.dtypes.DeviceType.CPU, "dace_cpu_canon did not resolve to the CPU device"
 
@@ -37,17 +45,6 @@ def test_cpu_canonicalize_runs_the_fork_canonicalize_pipeline(base_sdfg: dace.SD
 
     assert all(sd.openmp_array_reductions for sd in base_sdfg.all_sdfgs_recursive()), (
         "the CPU canon flavor did not go through canonicalize; it is being scored on auto_optimize under the same name"
-    )
-
-
-def test_auto_optimize_alone_does_not_set_the_marker(base_sdfg: dace.SDFG) -> None:
-    """The control: without it, a True default would make the test above vacuous."""
-    import dace.transformation.auto.auto_optimize as dace_auto_opt
-
-    dace_auto_opt.auto_optimize(copy.deepcopy(base_sdfg), dace.dtypes.DeviceType.CPU, symbols={})
-    assert not any(sd.openmp_array_reductions for sd in base_sdfg.all_sdfgs_recursive()), (
-        "openmp_array_reductions is already set before canonicalize runs, so it cannot tell the "
-        "two pipelines apart -- pick a different marker"
     )
 
 
@@ -67,6 +64,23 @@ def test_the_canon_column_reads_the_canonical_sdfg_the_cpf_prerender_caches(
     assert loaded.openmp_array_reductions, "the cached graph is not canonical"
 
 
+def test_the_canon_column_drops_a_returned_copy_of_an_argument(monkeypatch: pytest.MonkeyPatch) -> None:
+    """vector_stencil_4d_vc returns its ``out_grid`` argument: as in the native bridge, the timed canon column must
+    not pay for copying it into ``__return``."""
+    monkeypatch.delenv(CPF_CACHE_ENV, raising=False)
+    framework = DaceFramework("dace_cpu_canon")
+    framework.set_datatype("float64")
+    bench = Benchmark("vector_stencil_4d_vc")
+    program = framework.import_kernel(bench)
+    parsed = program.to_sdfg(simplify=True).arrays
+    assert any(name.startswith("__return") for name in parsed), "the parse returns no copy; the test is vacuous"
+
+    sdfgs = framework.build_sdfgs(program, framework.build_context(), bench)
+
+    assert len(sdfgs) == 1, "the canon pipeline failed"
+    assert not [name for sdfg in sdfgs.values() for name in sdfg.arrays if name.startswith("__return")]
+
+
 @dace.program
 def scaled_grid(a: dace.float64[64, 64], out: dace.float64[64, 64]) -> None:
     out[:] = a * 2.0
@@ -82,7 +96,7 @@ def test_a_block_set_on_the_offloaded_program_is_the_block_its_kernel_is_tiled_b
                 offloaded.append(node.map.gpu_block_size)
                 node.map.gpu_block_size = [8, 8, 1]
 
-    ctx = dataclasses.replace(DaceFramework("dace_gpu_canon").build_context(), offloaded=set_block)
+    ctx = DaceFramework("dace_gpu_canon").build_context(offloaded=set_block)
 
     pipeline_canonicalize(sdfg, ctx)
 
