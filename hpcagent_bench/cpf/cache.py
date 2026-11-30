@@ -25,9 +25,12 @@ from hpcagent_bench.cache_files import file_sha256, json_digest, sha256_hex, wri
 __all__ = [
     "CACHE_ENV",
     "CANONICAL_SDFG_NAME",
+    "DEFAULT_FORM",
     "DEFAULT_HINTS",
     "DEVICE_DIALECTS",
     "DIALECT",
+    "FORM_CONFIG_KEY",
+    "FORM_ENV",
     "HINTS_CONFIG_KEY",
     "HINTS_ENV",
     "LANGUAGE_EXT",
@@ -40,6 +43,7 @@ __all__ = [
     "Entry",
     "EntryInputs",
     "Form",
+    "FormKind",
     "HintDetail",
     "RenderVerdict",
     "Role",
@@ -57,6 +61,7 @@ __all__ = [
     "render_lock",
     "served_dialect",
     "unverified",
+    "verification",
     "write_json",
 ]
 
@@ -75,8 +80,6 @@ class HintDetail(Coded):
 
     #: The whole hint (class, reason, witness or guard), the header contract and the library-node provenance.
     PROOFS = enum.auto()
-    #: One ``// parallel``, ``// sequential`` or ``// unknown`` per loop and map and no other comment.
-    KINDS = enum.auto()
     #: No loop comment at all: the code of ``PROOFS`` without its verdicts (the comments ablation).
     NONE = enum.auto()
 
@@ -86,6 +89,23 @@ DEFAULT_HINTS = HintDetail.PROOFS
 #: The config key (and env name) a setup's packet sets the detail with; the judge reads it per request.
 HINTS_CONFIG_KEY = "cpf.hints"
 HINTS_ENV = "HPCAGENT_BENCH_CPF_HINTS"
+
+
+class FormKind(Coded):
+    """The shape a gpu form is rendered in: the setup's choice, part of a form key only when it is not the default."""
+
+    #: A host unit and a device unit over DaCe's runtime, as the GPU build contract names them.
+    STANDARD = enum.auto()
+    #: One translation unit (entry and kernels) with no DaCe state or runtime, every stream the default stream and the
+    #: device temporaries carved from the judge's ``workspace`` (dace-extended >= 1.0.5, ``no_boilerplate``).
+    LEAN = enum.auto()
+
+
+#: The shape a setup that names none serves.
+DEFAULT_FORM = FormKind.STANDARD
+#: The config key (and env name) a setup's packet sets the shape with; the judge reads it per request.
+FORM_CONFIG_KEY = "cpf.form"
+FORM_ENV = "HPCAGENT_BENCH_CPF_FORM"
 
 
 class Role(Coded):
@@ -179,8 +199,9 @@ class Entry(pydantic.BaseModel):
     kernel: str = ""
     precision: str = ""
     target: Target | None = None
-    #: A canonical entry: the generated program, and the wall seconds parse + canonicalize took (credited to
-    #: ``transform`` on a hit, :mod:`hpcagent_bench.phase_clock`).
+    #: A canonical entry: the generated program, and the wall seconds parse + canonicalize took, its optimize time
+    #: (credited to ``transform`` on a hit, :mod:`hpcagent_bench.phase_clock`). A form: the seconds its code
+    #: generation took (``codegen``); :func:`render_times` pairs the two.
     program: str = ""
     seconds: float = 0.0
     #: A form: the symbol it defines, its inputs, the catalog libraries it calls (``requests.startup.load``) and
@@ -301,6 +322,24 @@ def publish(
     return True
 
 
+def render_times(cache_root: pathlib.Path, key: str) -> tuple[float, float] | None:
+    """Form ``key``'s render cost as ``(optimize, codegen)`` seconds: its canonical entry's parse + canonicalize and
+    its own code generation (docs/scoring.md, build phases; the agent's compile is the agent's). ``None`` without an
+    ok form, or for a form rendered before forms recorded their codegen time."""
+    form = read_entry(cache_root, key)
+    if (
+        form is None
+        or form.verdict is not RenderVerdict.OK
+        or form.inputs is None
+        or "seconds" not in form.model_fields_set
+    ):
+        return None
+    canonical = read_entry(cache_root, form.inputs.canonical)
+    if canonical is None:
+        return None
+    return canonical.seconds, form.seconds
+
+
 def write_json(path: pathlib.Path, record: pydantic.BaseModel) -> None:
     """``record`` as indented, key-sorted JSON, replacing ``path`` atomically (world-readable: other jobs read it)."""
     text = json.dumps(record.model_dump(mode="json"), indent=2, sort_keys=True) + "\n"
@@ -384,11 +423,18 @@ def record_verification(cache_root: pathlib.Path, key: str, verdict: Verificatio
     write_json(entry_path(cache_root, key) / VERIFIED_NAME, verdict)
 
 
+def verification(cache_root: pathlib.Path, key: str) -> Verification | None:
+    """The judge's grade of the form under ``key``; None when it was never graded."""
+    try:
+        return Verification.model_validate_json((entry_path(cache_root, key) / VERIFIED_NAME).read_bytes())
+    except (OSError, ValueError):
+        return None
+
+
 def unverified(cache_root: pathlib.Path, key: str) -> str:
     """Why the form under ``key`` is not judge-verified; "" when a grade of it was correct."""
-    try:
-        verdict = Verification.model_validate_json((entry_path(cache_root, key) / VERIFIED_NAME).read_bytes())
-    except (OSError, ValueError):
+    verdict = verification(cache_root, key)
+    if verdict is None:
         return f"form {key} was never graded (run python -m hpcagent_bench.cpf.verify)"
     if verdict.verdict is not Verified.OK:
         return f"form {key} is unverified: {verdict.reason}"

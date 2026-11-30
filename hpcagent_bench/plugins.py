@@ -540,7 +540,9 @@ def harness_failure(key: str, packet: PacketDef, known: tuple[str, ...]) -> str:
 def name_failures(plugin: Plugin, pages: frozenset[str]) -> list[str]:
     """Every name ``plugin``'s manifest gives that nothing answers to: packet tools, skill pages, composed packets and
     overlays, the harness a packet runs on, its harnesses' runners, flavor optimizers, ``[ci]`` optimizers, the routes
-    its ``[overrides.<tool>]`` build from, its ``[gates]`` and, under ``api``, its routes' imports."""
+    its ``[overrides.<tool>]`` build from and its ``[judge_mcp]`` serves on, its ``[gates]`` and, under ``api``, its
+    routes' imports. A packet tool no module registers passes under ``[judge_mcp]``: the judge lists those at run
+    time, and a name it does not list is refused there."""
     from hpcagent_agent.tools import registry  # deferred: only the check reads the tools
 
     from hpcagent_bench import prompt_build  # noqa: PLC0415 -- prompt_build loads plugins at its own import
@@ -556,7 +558,8 @@ def name_failures(plugin: Plugin, pages: frozenset[str]) -> list[str]:
     for key in plugin.manifest.packets:
         packet = PACKETS[key]
         failures.append(harness_failure(key, packet, known))
-        failures += [f"packet {key!r}: no tool {name!r}" for name in packet.tools if name not in registry.REGISTRY]
+        if plugin.manifest.judge_mcp is None:
+            failures += [f"packet {key!r}: no tool {name!r}" for name in packet.tools if name not in registry.REGISTRY]
         failures += [
             f"packet {key!r}: no skill page {name!r}" for name in packet.skills if name not in {*pages, "lang", "*"}
         ]
@@ -577,11 +580,37 @@ def name_failures(plugin: Plugin, pages: frozenset[str]) -> list[str]:
         for name, block in plugin.manifest.overrides.items()
         if (route := block.build.partition("?")[0].partition("/")[0]) not in ROUTES
     ]
+    served_on = plugin.manifest.judge_mcp
+    if served_on is not None and (route := served_on.route.partition("/")[0]) not in ROUTES:
+        failures.append(f"[judge_mcp]: no route {route!r}")
     failures += [gate_failure(key, symbol) for key, symbol in plugin.manifest.gates.items()]
     failures.append(api_failure(plugin))
     if plugin.manifest.ci is not None:
         failures += [f"[ci]: no column {name!r}" for name in plugin.manifest.ci.optimizers if name not in FRAMEWORKS]
     return [f"plugin {plugin.name!r}: {failure}" for failure in failures if failure]
+
+
+def mcp_failures(found: tuple[Plugin, ...]) -> list[str]:
+    """What a plugin MCP server would fail on in a run: an ``[mcp.<name>]`` that takes the benchmark's own server
+    name or that two plugins declare, and a packet's ``mcp`` naming a server no plugin declares."""
+    from hpcagent_agent.driver.agent_driver import MCP_SERVER_NAME  # deferred: only the check reads the driver
+
+    owners: dict[str, str] = {}
+    failures: list[str] = []
+    for plugin in found:
+        for name in plugin.manifest.mcp:
+            if name == MCP_SERVER_NAME:
+                failures.append(f"plugin {plugin.name!r}: [mcp.{name}] takes the benchmark's own server name")
+            elif owners.setdefault(name, plugin.name) != plugin.name:
+                failures.append(f"plugins {owners[name]!r} and {plugin.name!r} both declare [mcp.{name}]")
+    for plugin in found:
+        for key in plugin.manifest.packets:
+            failures += [
+                f"plugin {plugin.name!r}: packet {key!r}: no MCP server {name!r}"
+                for name in PACKETS[key].mcp
+                if name not in owners
+            ]
+    return failures
 
 
 def check() -> int:
@@ -610,7 +639,7 @@ def check() -> int:
     pages = skill_packets.shipped_pages() | {
         path.parent.name for plugin in found for path in (plugin.root / "skills").glob("*/SKILL.md")
     }
-    failures = [failure for plugin in found for failure in name_failures(plugin, pages)]
+    failures = [failure for plugin in found for failure in name_failures(plugin, pages)] + mcp_failures(found)
     if not failures:  # a bad flavor fails the table's import: reported above instead
         try:
             print(f"tuners: {', '.join(sorted(tuners.registry()))}")

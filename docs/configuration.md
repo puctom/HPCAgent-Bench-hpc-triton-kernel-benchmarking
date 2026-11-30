@@ -36,6 +36,12 @@ To keep the layer outside the checkout, point `HPCAGENT_BENCH_SITE_ENV` at it. W
 takes its generic default, which runs wherever `SCRATCH` is set. `experiments/site-cscs.env` is the layer
 of the CSCS Alps MI300A partition, the reference setup of this repository's experiments.
 
+Model weights live under `FAST_SCRATCH` (`HF_HOME` derives from it). On Lustre, past its first 64 MiB a weight file
+spans `WEIGHTS_STRIPE_COUNT` OSTs (default -1, every OST) in `WEIGHTS_STRIPE_SIZE` stripes (default 16M), so the many
+ranks that read one shard at load draw on the whole file system. Set either in the site layer;
+`containers/inference/fetch_weights.sbatch` downloads, restripes and verifies to that layout, and refuses to run when
+no site layer sets `FAST_SCRATCH`.
+
 | Where | What it resolves |
 |---|---|
 | `experiments/site-<name>.env`, loaded by `helpers/scripts/site_env.sh` | this cluster's values: account, partition, fast storage, node exclusions, the host interpreter |
@@ -157,7 +163,7 @@ holds that JSON object per episode (`episodes.resources`, `user_version` 24).
 | `HPCAGENT_BENCH_CPF_PRERENDER_DIR`, `HPCAGENT_BENCH_CPF_CACHE` | under `$JIT_CACHE_ROOT` | the Canonical Parallel Form render scratch and its content-addressed cache (the judge renders a kernel on its first request, `python -m hpcagent_bench.cpf.prerender` warms it) |
 | `HPCAGENT_BENCH_TOOLS_DIR` | `$JIT_CACHE_ROOT/tools` | build tools not in the images (e.g. `ppcg`) |
 | `HPCAGENT_BENCH_RUNS_ROOT`, `HPCAGENT_BENCH_RESULTS_DIR` | under `$JIT_CACHE_ROOT` | per-job work directories of deterministic-framework jobs, and the persistent results they merge into |
-| `HPCAGENT_BENCH_NODE_TMPFS` | `/dev/shm/$USER` (`hpcagent_bench.paths.node_tmpfs_root`) | node-local memory-backed directory for per-user build caches (DaCe's build cache) |
+| `DACE_BUILD_CACHE_DIR` | `$JIT_CACHE_ROOT/dace_build_cache` | DaCe's build cache (precompiled header, CMake configure results); a disk folder, never `/dev/shm` |
 | `HPCAGENT_BENCH_DATA_ROOTS` | derived: top-level filesystems of `SCRATCH` and `FAST_SCRATCH` | what container EDFs bind-mount |
 
 ### Checkout, Python and containers
@@ -195,8 +201,7 @@ Defaults are in `containers/images/images.env` and `build_common.sh`; `IMAGE_REQ
 ### dace
 
 DaCe comes from the spcl/dace `extended` branch, released on PyPI as `dace-extended` (import `dace`; tags
-`extended-vX.Y.Z` on github.com/ThrudPrimrose/dace, cut by `helpers/scripts/dace_extended_release.sh` once every
-spcl/dace workflow passed). `pyproject.toml` holds the lower bound and `uv.lock` the exact release, so pip and `uv sync`
+`extended-vX.Y.Z` on github.com/ThrudPrimrose/dace, released from that repository). `pyproject.toml` holds the lower bound and `uv.lock` the exact release, so pip and `uv sync`
 install the same code; `helpers/scripts/pins.sh --bump` moves both. For development, install a DaCe checkout of your own
 in place of dace-extended. No image carries DaCe: every job installs its checkout's lock at start
 (`containers/images/lib/launch_venv.sh`), so a new release needs no rebuild. A release records the spcl/dace commit it

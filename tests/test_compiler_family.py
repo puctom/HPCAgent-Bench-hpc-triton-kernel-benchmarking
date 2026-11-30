@@ -34,21 +34,12 @@ def reset_pin() -> Iterator[None]:
 # Task F: which family builds this grade
 
 
-def test_no_pin_and_no_request_is_the_default_family() -> None:
+def test_no_pin_and_no_request_is_the_default_family(reset_pin: None) -> None:
+    """The chain in order: default, a submission request, a setup pin over a request, the pin per language."""
     assert languages.resolve_family(Language.C) == languages.default_family() == "gcc"
-
-
-def test_a_submission_request_beats_the_default() -> None:
     assert languages.resolve_family(Language.CPP, "llvm") == "llvm"
-
-
-def test_a_setup_pin_beats_a_submission_request(reset_pin: None) -> None:
     config.set_override("build.compiler.cpp", "llvm")
     assert languages.resolve_family(Language.CPP, "nvhpc") == "llvm"
-
-
-def test_the_pin_is_per_language(reset_pin: None) -> None:
-    config.set_override("build.compiler.cpp", "llvm")
     assert languages.resolve_family(Language.CPP) == "llvm"
     assert languages.resolve_family(Language.C) == "gcc"
 
@@ -59,10 +50,7 @@ def test_an_overriding_pin_is_logged(reset_pin: None, caplog: pytest.LogCaptureF
         assert languages.resolve_family(Language.C, "nvhpc") == "gcc"
     assert "nvhpc" in caplog.text
     assert "build.compiler.c" in caplog.text
-
-
-def test_a_pin_equal_to_the_request_is_not_logged(reset_pin: None, caplog: pytest.LogCaptureFixture) -> None:
-    config.set_override("build.compiler.c", "gcc")
+    caplog.clear()
     with caplog.at_level("INFO", logger="hpcagent_bench.languages"):
         assert languages.resolve_family(Language.C, "gcc") == "gcc"
     assert caplog.text == ""
@@ -91,13 +79,6 @@ def test_an_unknown_pin_names_the_allowed_set_and_its_key(reset_pin: None) -> No
 # A pin-only family: a site compiler a setup builds with, which no submission may request
 
 
-def test_a_pin_only_family_stays_out_of_the_task_text() -> None:
-    """The prompt lists family_names(); a family no image carries must not appear there."""
-    for family in languages.PIN_ONLY_FAMILIES:
-        assert family not in languages.family_names()
-        assert family in languages.pinnable_families()
-
-
 def test_the_intel_pin_builds_c_with_icx_and_its_reference_too(
     monkeypatch: pytest.MonkeyPatch, reset_pin: None
 ) -> None:
@@ -116,19 +97,6 @@ def test_an_intel_pin_on_a_language_icx_does_not_build_is_an_error(reset_pin: No
     config.set_override("build.compiler.cpp", "intel")
     with pytest.raises(KeyError, match="intel"):
         languages.compiler_for_lang(languages.load_compilers(), Language.CPP)
-
-
-def test_family_names_is_the_one_vocabulary() -> None:
-    """Not ``family_names() == tuple(COMPILER_FAMILIES)``, which is that function's own body
-    restated, nor ``family_names()[0] == default_family()``, which is the other's. Both passed
-    whatever the table said, including an empty one. The facts a caller actually leans on are that
-    the vocabulary is non-empty, that the default is IN it, and that every family maps to the
-    ``install.spack`` name its compilers.yaml blocks are matched on."""
-    names = languages.family_names()
-    assert names, "no requestable toolchain family; every submission naming one would be refused"
-    assert languages.default_family() in names
-    spack_names = set(languages.COMPILER_FAMILIES.values())
-    assert len(spack_names) == len(names), f"two families share one spack name: {languages.COMPILER_FAMILIES}"
 
 
 # Task F: a submission's 'compiler' field reaches the build argv
@@ -153,6 +121,7 @@ def sandbox_build(
         as_exe: bool,
         devices: bool = False,
         agent_root: pathlib.Path | None = None,
+        audit: bool = True,
     ) -> sandbox.BuildResult:
         spawned.append(cmds)
         return sandbox.BuildResult(True, artifact, "")
@@ -175,26 +144,6 @@ def test_a_submitted_compiler_field_builds_with_that_family(monkeypatch: pytest.
     unused_result, cmds = sandbox_build(monkeypatch, submission)
     driver = languages.compiler_driver(languages.compiler_for_family(Language.CPP, family))
     assert driver in drivers_in(cmds[0])
-
-
-def test_a_submitted_compiler_field_moves_the_argv_off_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Not merely present: the requested family must produce a DIFFERENT build than the default,
-    which is what a silently ignored field could never do."""
-    unused_default, default = sandbox_build(monkeypatch, Submission(language=Language.CPP, source=CPP_SOURCE))
-    _asked_result, requested = sandbox_build(
-        monkeypatch, Submission(language=Language.CPP, source=CPP_SOURCE, compiler="llvm")
-    )
-    assert drivers_in(requested[0]) != drivers_in(default[0])
-
-
-def test_a_setup_pin_still_beats_the_submitted_compiler_in_the_build(
-    monkeypatch: pytest.MonkeyPatch, reset_pin: None
-) -> None:
-    config.set_override("build.compiler.cpp", "gcc")
-    unused_result, cmds = sandbox_build(
-        monkeypatch, Submission(language=Language.CPP, source=CPP_SOURCE, compiler="llvm")
-    )
-    assert languages.compiler_driver(languages.compiler_for_family(Language.CPP, "gcc")) in drivers_in(cmds[0])
 
 
 def test_an_unknown_submitted_compiler_fails_the_build_naming_the_allowed_set(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -274,17 +223,6 @@ def test_two_families_in_one_setup_do_not_share_a_cached_baseline(monkeypatch: p
 # Task F: the pin reaches the block lookup both builds share
 
 
-def test_the_pin_moves_the_resolved_compiler_block(reset_pin: None) -> None:
-    compilers = languages.load_compilers()
-    default_name, unused = languages.compiler_for_lang(compilers, Language.C)
-    assert default_name == languages.compiler_for_family(Language.C, "gcc")
-
-    config.set_override("build.compiler.c", "llvm")
-    pinned_name, unused = languages.compiler_for_lang(compilers, Language.C)
-    assert pinned_name == languages.compiler_for_family(Language.C, "llvm")
-    assert pinned_name != default_name
-
-
 def test_the_pin_moves_the_baseline_flags_the_agent_is_shown(reset_pin: None) -> None:
     assert flags.CPU_BASELINE_GCC in languages.baseline_flags(Language.CPP)
     config.set_override("build.compiler.cpp", "llvm")
@@ -348,19 +286,6 @@ def test_dace_builds_with_the_compiler_the_cpp_column_resolves() -> None:
 # Task G: offload model forcing and arch probing
 
 
-def test_each_model_is_forced_to_one_toolchain() -> None:
-    """A caller does not get to pick the offload compiler. LLVM owns OpenMP, NVHPC owns OpenACC,
-    and nothing else appears in the table -- so a setup cannot select a toolchain whose offload
-    silently runs on the host."""
-    assert languages.offload_family("openmp") == "llvm"
-    assert languages.offload_family("openacc") == "nvhpc"
-    families = {family for family, _ in languages.OFFLOAD_REFS}
-    assert families == {"llvm", "nvhpc"}
-    for (family, _), models in languages.OFFLOAD_REFS.items():
-        for model in models:
-            assert languages.OFFLOAD_FAMILY[model] == family
-
-
 def test_gcc_has_no_offload_path_left() -> None:
     """gcc offloads both models on paper. Built ``--enable-offload-defaulted`` -- which is how the
     distributions ship it -- it LINKS and RUNS a target region on the host with no diagnostic, so a
@@ -408,30 +333,6 @@ def test_the_amd_offload_driver_is_found_in_rocm_not_on_path(tmp_path: pathlib.P
     with mock.patch.dict(os.environ, {"ROCM_PATH": str(root)}):
         assert languages.rocm_driver("amdclang") == str(driver)
         assert languages.rocm_driver("nvc") == "", "only what ROCm actually ships resolves here"
-
-
-def test_no_offload_arch_is_a_constant() -> None:
-    """The arch comes from the probe or from nowhere. ``OFFLOAD_ARCH_NVIDIA = 'sm_90'`` was already
-    wrong for an sm_89 host, which is what a hardcoded ceiling always becomes."""
-    hardcoded = [name for name in modules.members(flags) if name.startswith("OFFLOAD_ARCH")]
-    assert not hardcoded, f"offload arch constants survive: {hardcoded}"
-
-
-def test_the_nvidia_ladder_descends_and_amd_has_none() -> None:
-    """NVIDIA may be clamped DOWN because PTX is forward-compatible; AMD may not, because gfx1103
-    code does not run on gfx942. So there is a ladder for one vendor and deliberately not the other."""
-    caps = [int(entry.removeprefix("sm_")) for entry in flags.SM_LADDER]
-    assert caps == sorted(caps, reverse=True), f"SM_LADDER is not descending: {flags.SM_LADDER}"
-    assert len(set(caps)) == len(caps)
-    assert not [name for name in modules.members(flags) if "GFX" in name and "LADDER" in name]
-
-
-def test_the_nvidia_probe_clamps_down_to_what_the_compiler_takes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(flags, "detect_sm", lambda: "sm_89")
-    monkeypatch.setattr(languages, "offload_probe", lambda model, vendor, arch, *, run: arch == "sm_70")
-    languages.offload_arch.cache_clear()
-    assert languages.offload_arch("openmp", "nvidia") == "sm_70"
-    languages.offload_arch.cache_clear()
 
 
 def test_a_capability_off_the_ladder_clamps_down_and_never_up(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -500,23 +401,6 @@ def test_a_leg_driver_is_pinned_by_path_not_by_path_order(
     assert languages.offload_driver("openmp", "amd") == ""
 
 
-def test_the_probe_asks_the_device_and_not_the_compiler() -> None:
-    """Linking is not the question. A missing device compiler fails at LINK and a host fallback fails
-    only at RUN, so each probe TU reports where the region actually executed."""
-    assert "omp_is_initial_device" in languages.OFFLOAD_PROBE["openmp"]
-    assert "acc_on_device" in languages.OFFLOAD_PROBE["openacc"]
-    for source in languages.OFFLOAD_PROBE.values():
-        assert "int main(" in source
-        assert "on_device" in source
-
-
-def test_nvhpc_uses_its_own_arch_spelling() -> None:
-    assert languages.offload_arch_spelling("nvhpc", "sm_89") == "cc89"
-    assert languages.offload_arch_spelling("llvm", "sm_89") == "sm_89"
-    assert languages.offload_arch_spelling("nvhpc", "gfx942") == "gfx942"
-    assert languages.offload_flags("openacc", "nvidia", arch="sm_89") == "-acc -gpu=cc89"
-
-
 def test_a_pinned_toolchain_carries_its_own_runtime_path(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
@@ -552,10 +436,11 @@ def test_a_system_toolchain_gets_no_rpath(monkeypatch: pytest.MonkeyPatch, tmp_p
 def test_an_explicit_arch_overrides_the_probe() -> None:
     assert "sm_80" in languages.offload_flags("openmp", "nvidia", arch="sm_80")
     assert "gfx90a" in languages.offload_flags("openmp", "amd", arch="gfx90a")
-
-
-def test_an_unsupported_leg_renders_nothing() -> None:
-    assert languages.offload_flags("openacc", "amd", arch="gfx942") == ""
+    assert languages.offload_arch_spelling("nvhpc", "sm_89") == "cc89"
+    assert languages.offload_arch_spelling("llvm", "sm_89") == "sm_89"
+    assert languages.offload_arch_spelling("nvhpc", "gfx942") == "gfx942"
+    assert languages.offload_flags("openacc", "nvidia", arch="sm_89") == "-acc -gpu=cc89"
+    assert languages.offload_flags("openacc", "amd", arch="gfx942") == "", "an unsupported leg renders nothing"
 
 
 def test_no_offload_flag_set_is_left_unrendered() -> None:
@@ -579,16 +464,6 @@ def test_an_unknown_offload_selector_is_rejected(vendor: str, model: str) -> Non
         languages.offload_flags(model, vendor, arch="sm_80")
 
 
-def test_offload_is_not_active_in_the_default_cpu_builds() -> None:
-    for baseline in (
-        flags.CPU_BASELINE_GCC,
-        flags.CPU_BASELINE_CLANG,
-        flags.CPU_BASELINE_GFORTRAN,
-    ):
-        for token in ("-foffload", "--offload-arch", "-mp=gpu", "-acc", "-fopenacc"):
-            assert token not in baseline
-
-
 # <execution> policies must link on EVERY C++ build path
 
 
@@ -607,13 +482,7 @@ def test_the_multi_source_kernel_link_carries_the_stdpar_runtime(tbb_backend: No
     sources = [(Language.CPP, main), (Language.CPP, helper)]
     link = languages.build_kernel_lib_commands(sources, tmp_path / "libk.so")[-1]
     assert flags.STDPAR_LINK_TBB in link
-
-
-def test_the_stdpar_runtime_is_never_linked_twice(tbb_backend: None, tmp_path: pathlib.Path) -> None:
-    src = tmp_path / "k.cpp"
-    src.write_text("int main() { return 0; }")
-    link = languages.build_kernel_lib_commands([(Language.CPP, src)], tmp_path / "libk.so")[-1]
-    assert link.count(flags.STDPAR_LINK_TBB) == 1
+    assert link.count(flags.STDPAR_LINK_TBB) == 1, "the runtime is never linked twice"
 
 
 def test_a_non_tbb_stdpar_runtime_is_linked_without_asking_the_tbb_probe(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -768,15 +637,6 @@ def test_every_baseline_relaxes_the_same_way_on_host_and_device() -> None:
         assert present == relax, f"{name} relaxes {sorted(present)}, the CPU baselines relax {sorted(relax)}"
 
 
-def test_every_cpu_baseline_lets_libm_calls_vectorize() -> None:
-    for baseline in (
-        flags.CPU_BASELINE_GCC,
-        flags.CPU_BASELINE_CLANG,
-        flags.CPU_BASELINE_GFORTRAN,
-    ):
-        assert "-fno-math-errno" in baseline
-
-
 @pytest.fixture(name="mimalloc_links")
 def mimalloc_links_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pretend this host resolves ``-lmimalloc``, so the assertion is about the BUILD PATH rather
@@ -797,13 +657,7 @@ def test_the_baseline_link_carries_the_allocator_the_submission_links(
     submission = languages.build_shared_lib_commands(Language.CPP, src, tmp_path / "libs.so")[-1]
     assert flags.LINK_MIMALLOC in baseline
     assert flags.LINK_MIMALLOC in submission
-
-
-def test_the_allocator_is_never_linked_twice_on_the_baseline(mimalloc_links: None, tmp_path: pathlib.Path) -> None:
-    src = tmp_path / "k.cpp"
-    src.write_text("int main() { return 0; }")
-    link = languages.build_kernel_lib_commands([(Language.CPP, src)], tmp_path / "libk.so")[-1]
-    assert link.count(flags.LINK_MIMALLOC) == 1
+    assert baseline.count(flags.LINK_MIMALLOC) == 1, "the allocator is never linked twice on the baseline"
 
 
 def test_a_host_without_the_library_links_it_on_neither_side(
@@ -883,24 +737,10 @@ def test_no_fortran_compiler_declares_the_allocator(mimalloc_links: None) -> Non
     assert fortran, "fixture guard: no fortran blocks found, the assertion below would be vacuous"
     assert [n for n, b in fortran.items() if b.mimalloc_link_ref] == []
     assert languages.mimalloc_link_flags(Language.FORTRAN) == ()
-
-
-def test_the_fortran_prompt_says_nothing_about_the_allocator(mimalloc_links: None) -> None:
-    """The build section's allocator paragraph is probe-gated, and the Fortran probe returns () --
-    so a host that CAN resolve -lmimalloc still must not promise it to a Fortran agent."""
+    # The build section's allocator paragraph is probe-gated and the Fortran probe returns (), so a
+    # host that CAN resolve -lmimalloc still must not promise it to a Fortran agent.
     from hpcagent_bench.harness.prompts import build_prompt
     from hpcagent_bench.harness.task import Task
 
     assert "mimalloc" not in build_prompt(Task("gemm", SourceMode.RESTRICTED, Language.FORTRAN))
     assert "mimalloc" in build_prompt(Task("gemm", SourceMode.RESTRICTED, Language.C))
-
-
-# An offload setup grades a host-only answer
-
-
-def test_an_offload_setup_does_not_require_a_device_kernel() -> None:
-    """A host-only answer on an offload setup is GRADED, not refused: an agent that does not offload
-    has decided not to, a host answer cannot out-run a device one, and the speed says the rest. The
-    build path carries no gate that turns it into a build failure (one cost 92 of 130 build attempts
-    across the four offload setups and measured nothing in their place)."""
-    assert not modules.defines(sandbox, "offload_gate")

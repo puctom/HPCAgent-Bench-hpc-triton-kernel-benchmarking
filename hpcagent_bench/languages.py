@@ -135,6 +135,8 @@ __all__ = [
     "flag_constant",
     "gpu_backend",
     "grading_ncores",
+    "lapacke_link_for",
+    "lapacke_link_tokens",
     "library_build_flags",
     "library_compiles",
     "library_linkable",
@@ -1634,7 +1636,8 @@ def library_links(lang: Language, link_tokens: tuple[str, ...]) -> bool:
     ``.so``); unlike :func:`library_linkable`, it sees pkg-config prefixes."""
     block = compiler_for_lang(load_compilers(), lang).block
     exe = resolve_compiler(block.cc) or block.cc
-    argv = [exe, "-x", PROBE_INPUT_LANG.get(lang, "c"), "-", "-o", os.devnull, *link_tokens]
+    # Spelled as the build spells them: nvcc refuses the ``-Wl,-rpath`` a pkg-config library carries.
+    argv = [exe, "-x", PROBE_INPUT_LANG.get(lang, "c"), "-", "-o", os.devnull, *linker_flags(block, link_tokens)]
     return probe_succeeds(argv, "int main(void){return 0;}\n")
 
 
@@ -1959,6 +1962,8 @@ def build_kernel_lib_commands(
     if langs_present & set(ALWAYS_LINKED_LANGS):
         lang = Language.CPP if Language.CPP in langs_present else Language.C
         link_argv.extend(f for f in library_build_flags(lang, ALWAYS_LINKED_LIBRARIES)[1] if f not in link_argv)
+        lapacke = lapacke_link_for(lang, [pathlib.Path(source[1]) for source in sources])
+        link_argv.extend(f for f in lapacke if f not in link_argv)
     if langs_present & set(FFT_LINKED_LANGS):
         lang = (
             Language.CPP
@@ -2068,7 +2073,7 @@ def build_mpi_executable_commands(
     if prebuilt is not None:
         rpath = f"-Xlinker=-rpath={prebuilt.parent}" if link_block.cuda else f"-Wl,-rpath,{prebuilt.parent}"
         link_argv.extend([str(prebuilt), rpath])
-    link_argv.extend(extra_link)  # -l/-L on the link step
+    link_argv.extend(linker_flags(link_block, extra_link))  # -l/-L on the link step
     cmds.append(link_argv)
     if kernel_lib is not None:
         # The same link line over the kernel objects only (the driver object is last), as a shared library.
@@ -2077,7 +2082,7 @@ def build_mpi_executable_commands(
         lib_argv.insert(1, "-shared")
         lib_argv.append(new_dtags_flag(link_block))
         lib_argv.extend(link_block.link_extra or [])
-        lib_argv.extend(extra_link)
+        lib_argv.extend(linker_flags(link_block, extra_link))
         cmds.append(lib_argv)
     return cmds
 
@@ -2085,6 +2090,12 @@ def build_mpi_executable_commands(
 #: Position-independent code for the sharded kernel library; nvcc forwards host flags explicitly.
 PIC_FLAG = "-fPIC"
 PIC_FLAG_CUDA = "-Xcompiler=-fPIC"
+
+
+def linker_flags(block: CompilerBlock, flags: Sequence[str]) -> list[str]:
+    """``flags`` as ``block``'s link driver takes them: nvcc refuses ``-Wl,a,b`` as an unknown option and passes
+    ``-Xlinker=a,b`` (split at the commas, as gcc splits ``-Wl``) to the host linker."""
+    return [f"-Xlinker={flag[4:]}" if block.cuda and flag.startswith("-Wl,") else flag for flag in flags]
 
 
 def new_dtags_flag(block: CompilerBlock) -> str:
@@ -2101,6 +2112,22 @@ ALWAYS_LINKED_LANGS = (Language.C, Language.CPP, Language.LLVM_IR, Language.MLIR
 ALWAYS_LINKED_LIBRARIES = ("blas",)
 
 
+def lapacke_link_tokens(lang: Language) -> tuple[str, ...]:
+    """The link tokens of LAPACKE, the C interface the translator's ``LAPACKE_?gesv`` / ``?syevd`` calls go through,
+    placed after BLAS. Ubuntu's OpenBLAS ships without it (liblapacke-dev carries it); a spack OpenBLAS has it
+    built in, so a host where ``-llapacke`` does not link gets nothing and BLAS answers the calls."""
+    libs = pkg_config_answer(("lapacke",), "--libs")
+    link = tuple(t for t in libs if t.startswith(LIBRARY_LINK_PREFIXES)) if libs else ()
+    link = link or ("-llapacke",)
+    return (*link, *rpath_tokens(link)) if library_links(lang, link) else ()
+
+
+def lapacke_link_for(lang: Language, sources: Iterable[pathlib.Path]) -> tuple[str, ...]:
+    """:func:`lapacke_link_tokens` when one of ``sources`` calls a ``LAPACKE_`` routine, else nothing."""
+    calls = any(src.is_file() and "LAPACKE_" in src.read_text(encoding="utf-8", errors="replace") for src in sources)
+    return lapacke_link_tokens(lang) if calls else ()
+
+
 def linked_blas(lang: Language, sources: Iterable[pathlib.Path]) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """BLAS's ``(compile, link)`` tokens for a ``lang`` build of ``sources`` (:data:`ALWAYS_LINKED_LIBRARIES`).
 
@@ -2108,7 +2135,7 @@ def linked_blas(lang: Language, sources: Iterable[pathlib.Path]) -> tuple[tuple[
         with an undefined symbol, so the build stops here, naming why, instead of at ``dlopen``."""
     tokens = library_build_flags(lang, ALWAYS_LINKED_LIBRARIES)
     if tokens[1]:
-        return tokens
+        return tokens[0], (*tokens[1], *lapacke_link_for(lang, sources))
     for src in sources:
         if src.is_file() and "cblas_" in src.read_text(encoding="utf-8", errors="replace"):
             raise RuntimeError(
@@ -2197,7 +2224,7 @@ def build_shared_lib_commands(
         link_argv.extend(f for f in mimalloc_link_for_block(block, cc) if f not in link_argv)
         cmds.append(link_argv)
     if extra_link:
-        cmds[-1].extend(extra_link)  # the final argv produces the .so
+        cmds[-1].extend(linker_flags(block, extra_link))  # the final argv produces the .so
     return cmds
 
 

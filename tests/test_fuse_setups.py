@@ -5,7 +5,6 @@ on it) gives every setup back the env and problems a single-setup job of it woul
 
 import json
 import pathlib
-import tempfile
 
 import pytest
 
@@ -62,29 +61,20 @@ def test_setups_that_differ_in_a_job_level_key_are_refused(tmp_path: pathlib.Pat
     assert not (tmp_path / "fused").exists()
 
 
-def test_a_shared_line_naming_a_key_that_differs_goes_into_each_overlay(tmp_path: pathlib.Path) -> None:
-    """``prepare_job.sh`` sources the job lines before the overlay: a shared ``X=${LANGUAGE}`` there would read the
-    language before the setup sets it."""
+def test_the_fused_job_takes_its_own_setup_name_and_each_overlay_keeps_its_setups(tmp_path: pathlib.Path) -> None:
+    """prepare_job.sh reads the job's SETUP before any overlay: the job carries its own name, and the name of one
+    of its setups is refused (a worker's episode ids would read as the job's). ``prepare_job.sh`` sources the job lines
+    before the overlay: a shared ``X=${LANGUAGE}`` there would read the language before the setup sets it, so it goes
+    into each overlay."""
     experiments = tmp_path / "experiments"
     a = rendered(experiments, "s-a", ["LANGUAGE=c", "TAG=${LANGUAGE}-run"], ["k1"])
     b = rendered(experiments, "s-b", ["LANGUAGE=hip", "TAG=${LANGUAGE}-run"], ["k2"])
     out = tmp_path / "fused"
-    fuse_setups.fuse(out, [a, b], experiments)
+    fuse_setups.fuse(out, [a, b], experiments, name="joint-ab")
+    assert (out / "job.env").read_text().splitlines()[0] == "SETUP=joint-ab"
     assert "TAG=${LANGUAGE}-run" not in (out / "job.env").read_text().splitlines()
     overlays = json.loads((out / "setups.json").read_text())["setups"]
     assert all("TAG=${LANGUAGE}-run" in spec["env"] for spec in overlays.values())
-
-
-def test_the_fused_job_takes_its_own_setup_name_and_each_overlay_keeps_its_setups(tmp_path: pathlib.Path) -> None:
-    """prepare_job.sh reads the job's SETUP before any overlay: the job carries its own name, and the name of one
-    of its setups is refused (a worker's episode ids would read as the job's)."""
-    experiments = tmp_path / "experiments"
-    a = rendered(experiments, "s-a", ["LANGUAGE=c"], ["k1"])
-    b = rendered(experiments, "s-b", ["LANGUAGE=hip"], ["k2"])
-    out = tmp_path / "fused"
-    fuse_setups.fuse(out, [a, b], experiments, name="joint-ab")
-    assert (out / "job.env").read_text().splitlines()[0] == "SETUP=joint-ab"
-    overlays = json.loads((out / "setups.json").read_text())["setups"]
     assert {name: [line for line in spec["env"] if line.startswith("SETUP=")] for name, spec in overlays.items()} == {
         "s-a": ["SETUP=s-a"],
         "s-b": ["SETUP=s-b"],
@@ -93,12 +83,17 @@ def test_the_fused_job_takes_its_own_setup_name_and_each_overlay_keeps_its_setup
         fuse_setups.fuse(tmp_path / "again", [a, b], experiments, name="s-a")
 
 
-if __name__ == "__main__":
-    for case in (
-        test_two_setups_fuse_into_one_job_that_splits_back_into_each_setups_own_env,
-        test_setups_that_differ_in_a_job_level_key_are_refused,
-        test_a_shared_line_naming_a_key_that_differs_goes_into_each_overlay,
-        test_the_fused_job_takes_its_own_setup_name_and_each_overlay_keeps_its_setups,
-    ):
-        with tempfile.TemporaryDirectory() as scratch:
-            case(pathlib.Path(scratch))
+def test_a_fused_job_gets_one_judge_node_per_forty_agents_it_runs_at_once(tmp_path: pathlib.Path) -> None:
+    """Three setups of 40 kernels on two 60-agent nodes run 120 agents at once: three judge nodes, not the setups'
+    one, so their first grades do not queue past the agents' judge wait. Scaling judges keep their own count."""
+    experiments = tmp_path / "experiments"
+    sizing = ["AGENT_NODES=2", "AGENTS_PER_NODE=60", "JUDGE_AGENTS_PER_NODE=40"]
+    kernels = [f"k{i}" for i in range(40)]
+    envs = [rendered(experiments, f"s-{arm}", [*sizing, f"PACKET={arm}"], kernels) for arm in ("a", "b", "c")]
+    assert fuse_setups.fuse(tmp_path / "fused", envs, experiments) == 120
+    job = (tmp_path / "fused" / "job.env").read_text().splitlines()
+    assert [line for line in job if line.startswith("JUDGE_NODES=")] == ["JUDGE_NODES=3"]
+    assert fuse_setups.judge_nodes({"JUDGE_NODES": "1", "JUDGE_AGENTS_PER_NODE": "40"}, 30) == 1
+    assert fuse_setups.judge_nodes({"JUDGE_NODES": "4", "JUDGE_AGENTS_PER_NODE": "40"}, 41) == 4
+    gang = {"JUDGE_NODES": "2", "JUDGE_AGENTS_PER_NODE": "40", "JUDGE_GANG_NODES": "2"}
+    assert fuse_setups.judge_nodes(gang, 120) == 2

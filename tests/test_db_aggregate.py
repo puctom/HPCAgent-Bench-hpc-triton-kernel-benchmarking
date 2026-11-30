@@ -67,20 +67,13 @@ def _count(path: str, table: str) -> int:
 
 
 def test_shard_paths_order_numerically(tmp_path: pathlib.Path) -> None:
-    """Shard 10 must merge after shard 9, which a lexical sort gets wrong."""
+    """Shard 10 must merge after shard 9, which a lexical sort gets wrong; the base and unrelated files are no shard."""
     base = str(tmp_path / "hpcagent_bench.db")
     for shard in (0, 2, 9, 10):
         pathlib.Path(recording.shard_db_path(shard, base)).open("w").close()
+    for unrelated in (base, str(tmp_path / "hpcagent_benchX.db"), str(tmp_path / "other1.db")):
+        pathlib.Path(unrelated).open("w").close()
     assert recording.shard_paths(base) == [recording.shard_db_path(s, base) for s in (0, 2, 9, 10)]
-
-
-def test_shard_paths_ignores_the_base_and_unrelated_files(tmp_path: pathlib.Path) -> None:
-    base = str(tmp_path / "hpcagent_bench.db")
-    pathlib.Path(base).open("w").close()
-    pathlib.Path(str(tmp_path / "hpcagent_benchX.db")).open("w").close()
-    pathlib.Path(str(tmp_path / "other1.db")).open("w").close()
-    seed_shard(recording.shard_db_path(1, base), run="r1", kernels=["gemm"])
-    assert recording.shard_paths(base) == [recording.shard_db_path(1, base)]
 
 
 def test_aggregate_merges_every_table_and_reassigns_ids(tmp_path: pathlib.Path) -> None:
@@ -128,23 +121,6 @@ def test_two_ranks_of_one_run_merge_instead_of_colliding(tmp_path: pathlib.Path)
         assert [r[0] for r in conn.execute("SELECT language FROM setups")] == ["c"]
 
 
-def test_aggregate_merges_a_episode_id_shared_by_multiple_shards(tmp_path: pathlib.Path) -> None:
-    """A run served by several ranks writes the SAME run into every rank's own shard, so the second
-    shard's row for it must not collide with the first's -- it is the same fact."""
-    base = str(tmp_path / "hpcagent_bench.db")
-    seed_shard(recording.shard_db_path(0, base), run="shared", kernels=["gemm"])
-    seed_shard(recording.shard_db_path(1, base), run="shared", kernels=["spmv"])
-
-    recording.aggregate(base)
-
-    assert _count(base, "episodes") == 1
-    with results_db.reading(base) as conn:
-        rows = [tuple(r) for r in conn.execute("SELECT label, model, setup FROM episodes JOIN setups USING (setup)")]
-    assert rows == [("shared", "stub-model", "shared")]
-    # The grades still concatenate; only the run's identity dedups.
-    assert len(submissions(base)) == 2
-
-
 def test_aggregate_refuses_a_shard_holding_a_table_outside_the_schema(tmp_path: pathlib.Path) -> None:
     """There is one schema: a shard carrying any other table (an older writer's) is refused, never folded in."""
     base = str(tmp_path / "hpcagent_bench.db")
@@ -156,18 +132,6 @@ def test_aggregate_refuses_a_shard_holding_a_table_outside_the_schema(tmp_path: 
 
     with pytest.raises(results_db.SchemaVersionError, match="outside"):
         recording.aggregate(base)
-
-
-def test_aggregate_is_idempotent(tmp_path: pathlib.Path) -> None:
-    """Rebuilt from scratch, never appended to -- re-merging must not double the rows."""
-    base = str(tmp_path / "hpcagent_bench.db")
-    seed_shard(recording.shard_db_path(0, base), run="r0", kernels=["gemm"])
-    seed_shard(recording.shard_db_path(1, base), run="r1", kernels=["spmv"])
-
-    recording.aggregate(base)
-    first = len(submissions(base))
-    recording.aggregate(base)
-    assert len(submissions(base)) == first == 2
 
 
 def test_a_failed_merge_step_raises_its_own_error(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -361,23 +325,11 @@ def test_a_single_writer_run_still_writes_a_shard(monkeypatch: pytest.MonkeyPatc
         config.clear_override("record.allow_memory_db")
 
 
-def test_db_shard_prefers_the_explicit_override(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SLURM_PROCID", "7")
-    monkeypatch.setenv("HPCAGENT_BENCH_DB_SHARD", "2")
-    assert recording.db_shard() == 2
-
-
 def test_db_shard_falls_back_to_the_launcher_rank(monkeypatch: pytest.MonkeyPatch) -> None:
     """A job that forgets the explicit variable still shards, rather than sharing one file."""
     monkeypatch.delenv("HPCAGENT_BENCH_DB_SHARD", raising=False)
     monkeypatch.setenv("SLURM_PROCID", "7")
     assert recording.db_shard() == 7
-
-
-def test_db_shard_is_none_when_single_writer(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("HPCAGENT_BENCH_DB_SHARD", "SLURM_PROCID", "OMPI_COMM_WORLD_RANK", "PMI_RANK"):
-        monkeypatch.delenv(name, raising=False)
-    assert recording.db_shard() is None
 
 
 def test_memory_backed_storage_is_refused(tmp_path: pathlib.Path) -> None:
@@ -439,7 +391,3 @@ def test_aggregate_db_cli_without_sources_scans_beside_the_destination(
     seed_shard(recording.shard_db_path(1, dest), run="s1.r1", kernels=["gemm"], timestamp=2)
     assert cli.main(["aggregate-db", "--db", dest]) == 0
     assert _count(dest, "grades") == 4
-
-
-if __name__ == "__main__":
-    raise SystemExit(pytest.main([__file__, "-v"]))

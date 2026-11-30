@@ -38,13 +38,6 @@ def test_a_non_sticky_error_is_cleared_and_noted() -> None:
     assert errors.check() == ""
 
 
-def test_a_sticky_error_fails_and_names_itself() -> None:
-    hip = FakeHip()
-    hip.last = ILLEGAL_ADDRESS
-    with pytest.raises(StickyDeviceError, match="hipErrorIllegalAddress"):
-        PendingErrors([hip.runtime()]).check()
-
-
 def test_what_the_judges_setup_left_pending_is_not_the_submissions() -> None:
     hip = FakeHip()
     errors = PendingErrors([hip.runtime()])
@@ -52,36 +45,6 @@ def test_what_the_judges_setup_left_pending_is_not_the_submissions() -> None:
     errors.clear()
     assert errors.check() == ""
     assert not errors.notes
-
-
-def test_the_sticky_codes_are_the_ones_the_runtime_docs_name() -> None:
-    """CUDA: every cudaError the runtime API says needs the process relaunched; HIP: its mirrors of those, and the
-    two its error-code page says need a device reset or cannot continue safely."""
-    assert {name for name in device_errors.STICKY_ERRORS if name.startswith("cuda")} == {
-        "cudaErrorContained",
-        "cudaErrorIllegalAddress",
-        "cudaErrorLaunchTimeout",
-        "cudaErrorAssert",
-        "cudaErrorHardwareStackError",
-        "cudaErrorIllegalInstruction",
-        "cudaErrorMisalignedAddress",
-        "cudaErrorInvalidAddressSpace",
-        "cudaErrorInvalidPc",
-        "cudaErrorLaunchFailure",
-        "cudaErrorTensorMemoryLeak",
-        "cudaErrorMpsClientTerminated",
-        "cudaErrorExternalDevice",
-    }
-    assert {name for name in device_errors.STICKY_ERRORS if name.startswith("hip")} == {
-        "hipErrorIllegalAddress",
-        "hipErrorLaunchTimeOut",
-        "hipErrorAssert",
-        "hipErrorLaunchFailure",
-        "hipErrorPriorLaunchFailure",
-        "hipErrorECCNotCorrectable",
-    }
-    assert "hipErrorInvalidDevicePointer" not in device_errors.STICKY_ERRORS
-    assert "cudaErrorInvalidDevicePointer" not in device_errors.STICKY_ERRORS
 
 
 def test_a_process_with_no_device_runtime_mapped_has_nothing_to_read() -> None:

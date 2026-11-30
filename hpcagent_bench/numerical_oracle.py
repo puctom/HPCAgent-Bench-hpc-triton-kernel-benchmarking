@@ -257,6 +257,11 @@ def native_build_command(
         "-o",
         str(so),
         *LINK[backend],
+        *(
+            languages.lapacke_link_for(Language.CPP if backend == "cpp" else Language.C, [src])
+            if backend in BLAS_LDFLAGS
+            else ()
+        ),
         "-Wl,--enable-new-dtags",
     ]
 
@@ -286,11 +291,8 @@ DACE_ENV = {
 
 
 def dace_build_root() -> pathlib.Path:
-    """Where the DaCe probe children build: ``$JIT_CACHE_ROOT/dace_numeric``, else under the system temp dir."""
-    root = os.environ.get("JIT_CACHE_ROOT")
-    if root:
-        return pathlib.Path(root) / "dace_numeric"
-    return pathlib.Path(tempfile.gettempdir()) / "hpcagent_bench-dace_numeric"
+    """Where the DaCe probe children build: ``dace_numeric`` under :func:`paths.jit_cache_root`."""
+    return paths.jit_cache_root() / "dace_numeric"
 
 
 def all_backend_status(reason: str) -> dict[str, str]:
@@ -428,8 +430,10 @@ def custom_initialize(
         val = by.get(name)
         if not isinstance(val, np.ndarray):
             continue
-        # Through the registry: numpy has no name for ``bf16``.
-        want = np.dtype(compute_dtype(canonical(declared)))
+        # Through the registry: numpy has no name for ``bf16``. A sub-byte integer (int4) is passed in its storage
+        # byte, as a grade passes it: ml_dtypes' int4 is no dtype numba or a C buffer takes.
+        sub_byte = dtypes.value_range(canonical(declared)) is not None
+        want = np.dtype(dtypes.storage_dtype(declared) if sub_byte else compute_dtype(canonical(declared)))
         if want.kind != val.dtype.kind:
             by[name] = coerce_to_dtype(val, want.type)
     return by

@@ -127,38 +127,31 @@ def test_a_packet_naming_an_overlay_its_plugin_does_not_ship_is_refused(
         plugins.register_packets(agent_plugins.find([folder]))
 
 
-def test_two_plugins_of_one_name_are_refused(tmp_path: pathlib.Path) -> None:
-    first = write_plugin(tmp_path / "a", "twin")
-    second = write_plugin(tmp_path / "b", "twin")
-    with pytest.raises(ValueError, match="plugin 'twin' is both"):
-        agent_plugins.find([first, second])
-
-
+@pytest.mark.parametrize(
+    ("table", "registered", "message"),
+    [
+        pytest.param(
+            '[packets.zzz]\nname = "Shadow"\naliases = ["lang-cpp"]\n',
+            False,
+            "'lang-cpp' is a shipped skill page's name",
+            id="shipped-page",
+        ),
+        pytest.param('[packets.short]\nname = "Shadow"\n', True, "'short' is already registered", id="alias"),
+    ],
+)
 def test_a_plugin_packet_named_like_a_shipped_page_is_refused_and_adds_nothing(
-    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, table: str, registered: bool, message: str
 ) -> None:
-    """A shipped page's name would silently change what an existing spec token means; nothing of the plugin lands."""
+    """A shipped page's name would silently change what an existing spec token means, and the registry's own alias
+    check would raise only once earlier packets of the plugin had landed; nothing of the plugin lands."""
     folder = write_plugin(tmp_path, "aaa")
     manifest = folder / "plugin.toml"
-    manifest.write_text(manifest.read_text() + '\n[packets.zzz]\nname = "Shadow"\naliases = ["lang-cpp"]\n')
+    manifest.write_text(manifest.read_text() + "\n" + table)
     kind = Kind[PacketDef]("packets")
+    if registered:
+        kind.add("shipped", PacketDef(name="Shipped"), aliases=("short",))
     monkeypatch.setattr(plugins, "PACKETS", kind)
-    with pytest.raises(ValueError, match="'lang-cpp' is a shipped skill page's name"):
-        plugins.register_packets(agent_plugins.find([folder]))
-    assert "aaa" not in kind.entries
-
-
-def test_a_plugin_packet_named_like_a_registered_alias_is_refused_and_adds_nothing(
-    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The registry's own check would raise only once earlier packets of the plugin had landed."""
-    folder = write_plugin(tmp_path, "aaa")
-    manifest = folder / "plugin.toml"
-    manifest.write_text(manifest.read_text() + '\n[packets.short]\nname = "Shadow"\n')
-    kind = Kind[PacketDef]("packets")
-    kind.add("shipped", PacketDef(name="Shipped"), aliases=("short",))
-    monkeypatch.setattr(plugins, "PACKETS", kind)
-    with pytest.raises(ValueError, match="'short' is already registered"):
+    with pytest.raises(ValueError, match=message):
         plugins.register_packets(agent_plugins.find([folder]))
     assert "aaa" not in kind.entries
 
@@ -167,7 +160,7 @@ def test_a_plugin_found_again_keeps_its_packets_and_a_changed_one_is_refused(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The judge registers its plugins when its service module imports; a caller that clears register_once to read
-    another plugin list finds the same plugins again (NestForge's test fixture, with an editable bench's shipped
+    another plugin list finds the same plugins again (tactics' test fixture, with an editable bench's shipped
     plugins), which once raised "already registered". Only a different definition under a taken key is a clash."""
     folder = write_plugin(tmp_path, "aaa")
     kind = Kind[PacketDef]("packets")
@@ -217,6 +210,11 @@ def test_a_malformed_manifest_names_its_file(tmp_path: pathlib.Path) -> None:
     (tmp_path / "plugin.toml").write_text('name = "Not A Name"\n', encoding="utf-8")
     with pytest.raises(ValueError, match=r"plugin\.toml"):
         agent_plugins.read(tmp_path)
+
+    first = write_plugin(tmp_path / "a", "twin")
+    second = write_plugin(tmp_path / "b", "twin")
+    with pytest.raises(ValueError, match="plugin 'twin' is both"):
+        agent_plugins.find([first, second])
 
 
 def test_a_plugins_children_start_in_the_openmp_context_of_the_runtime_it_names(
@@ -381,9 +379,6 @@ def test_a_post_route_answers_its_own_episode_only(
     assert post(f"{url}/probe_count", {"episode_id": "ep-b", "rank": 0})[1]["error"] == "ep-b:1:None"
     assert post(f"{url}/probe_count", {"episode_id": "ep-z", "rank": 0})[0] == HTTPStatus.FORBIDDEN
     assert post(f"{url}/probe_count", {"episode_id": "ep-a", "rank": 7})[0] == HTTPStatus.MISDIRECTED_REQUEST
-
-
-def test_a_route_may_not_take_a_name_the_judge_answers() -> None:
     with pytest.raises(ValueError, match="one the judge answers itself"):
         routes.route("score", methods=(HTTPMethod.POST,))(lambda judge, request: None)
 
@@ -448,54 +443,3 @@ def test_the_check_command_names_every_wrong_name_and_accepts_a_good_flavor(tmp_
     for name in (*names, "flavor 'unpiped': extends ['numpy']"):
         assert sum(name in line for line in lines) == 1, (name, done.stdout)
     assert not any("flavor 'good'" in line for line in lines)
-
-
-if __name__ == "__main__":
-    import tempfile
-
-    from tests.conftest import judge_factory
-
-    for asked, preset, size in FAST_PROFILES:
-        test_a_fast_profile_measures_at_a_rung_no_larger_than_the_run(asked, preset, size)
-    for asked, message in (("XL", "larger than this run's 'L'"), ("huge", "not one of")):
-        test_a_profile_larger_than_the_run_or_unknown_is_refused(asked, message)
-    test_a_fuzzed_run_profiles_at_most_its_anchor()
-    test_an_episode_store_keeps_one_state_per_episode_and_forgets_an_idle_one()
-    with tempfile.TemporaryDirectory() as scratch:
-        test_a_results_row_records_each_plugin_by_its_digest(pathlib.Path(scratch))
-    test_a_route_may_not_take_a_name_the_judge_answers()
-    with pytest.MonkeyPatch.context() as patch, tempfile.TemporaryDirectory() as scratch:
-        root = pathlib.Path(scratch)
-        folder = write_plugin(root / "user", "probeplugin")
-        patch.delenv(agent_plugins.PLUGIN_DIRS_ENV, raising=False)
-        patch.setenv(agent_plugins.USER_PLUGIN_DIRS_ENV, str(root / "user"))
-        test_a_user_plugin_is_found_beside_the_shipped_ones(folder)
-        test_a_plugin_tool_is_served_only_where_its_packet_carries_it(folder)
-        test_a_plugin_packet_takes_the_next_slot_and_names_its_overlay(folder, patch)
-        test_a_packet_naming_an_overlay_its_plugin_does_not_ship_is_refused(root / "nooverlay", patch)
-        (root / "check").mkdir()
-        test_the_check_command_names_every_wrong_name_and_accepts_a_good_flavor(root / "check")
-        test_two_plugins_of_one_name_are_refused(root / "twins")
-        test_a_plugin_packet_named_like_a_registered_alias_is_refused_and_adds_nothing(root / "alias", patch)
-        test_packets_composing_each_other_are_refused_and_add_nothing(root / "loop", patch)
-        (root / "bad").mkdir()
-        test_a_malformed_manifest_names_its_file(root / "bad")
-        test_the_digest_follows_the_content(folder)
-        registry.REGISTRY.pop("probe_echo", None)
-        with judge_factory() as make:
-            test_a_post_route_answers_its_own_episode_only(make, patch)
-    with pytest.MonkeyPatch.context() as patch:
-        test_a_plugin_packet_named_like_a_shipped_page_is_refused_and_adds_nothing(
-            pathlib.Path(tempfile.mkdtemp()), patch
-        )
-    with pytest.MonkeyPatch.context() as patch:
-        test_a_packet_that_only_changes_the_prompt_keeps_its_key_in_a_spec(patch)
-    with pytest.MonkeyPatch.context() as patch:
-        test_a_plugins_children_start_in_the_openmp_context_of_the_runtime_it_names(
-            pathlib.Path(tempfile.mkdtemp()), patch
-        )
-    with pytest.MonkeyPatch.context() as patch:
-        test_a_flavor_optimizer_names_the_plugin_that_declares_it(pathlib.Path(tempfile.mkdtemp()), patch)
-    test_an_openmp_runtime_the_bench_does_not_serve_is_refused(pathlib.Path(tempfile.mkdtemp()))
-    test_concurrent_first_registrations_register_each_packet_once()
-    print("ok")
