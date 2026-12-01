@@ -1,0 +1,10 @@
+{
+  "local_directory": "/home/ekaasik/HPCAgent-Bench-hpc-triton-kernel-benchmarking/experiments/numba_baselines/artifacts/canon-handoff-2026-12-01",
+  "euler_directory": "/cluster/home/ekaasik/hpcagent-results/numba-v1.0.5/canon-handoff/20261201T163935Z",
+  "cli_exit_code": 0,
+  "reader_exit_code": 0,
+  "verified_kernels_per_run": 40,
+  "raw_samples_per_run": 800,
+  "source_database_sha256_unchanged": true,
+  "summary_command": "hpcagent-bench run-framework --summarize canon.db --canon-run cpu-numba"
+}
