@@ -1,0 +1,8 @@
+# The repo ignores *.db and *.log everywhere; the optimization record needs them tracked.
+!canon.db
+!*/logs/*.log
+# Raw Nsight reports are large: keep them in results/ (ignored) and commit only text summaries.
+*.ncu-rep
+*.nsys-rep
+*.sqlite
+__pycache__/
