@@ -261,32 +261,39 @@ def main():
     fig.savefig(OUT / "vloc_tried.png", dpi=160)
     plt.close(fig)
 
-    # ---- plot 4: GPU time by stage at L (torch.profiler, logs/vloc/final_prof.log, one call, ms)
-    stages = ["cuFFT", "torch norm pass", "v multiply", "gather-accumulate", "zero-fill", "scatter"]
-    prof = {"v1_batched": [33.03, 5.21, 2.65, 1.16, 1.16, 0.97], "v3_nonorm": [33.11, 0, 2.62, 1.15, 1.16, 0.97],
-            "v4_l2chunk": [33.60, 0, 1.14, 0.84, 0.45, 0.70]}
-    scol = ["#257de0", "#ec4647", "#00b894", "#f2a600", "#6a4ce2", "#ee7fac"]
+    # ---- plot 4: where one call's time goes at L. GPU busy time per stage from torch.profiler (one call; v1/v3/v4:
+    # results/vloc_logs/final_prof.log, v0/v5: prof_v0.log); "GPU idle" = harness device time (final session)
+    # minus the profiled busy time: the GPU waiting for the host to issue the next op.
+    stages = ["cuFFT", "torch scale + copy passes", "v multiply", "gather-accumulate", "zero-fill", "scatter",
+              "GPU idle (waiting for host)"]
+    prof = {"v0_baseline": [37.52, 3.92, 1.22, 1.41, 0.47, 0.91], "v1_batched": [33.03, 5.21, 2.65, 1.16, 1.16, 0.97],
+            "v3_nonorm": [33.11, 0, 2.62, 1.15, 1.16, 0.97], "v4_l2chunk": [33.60, 0, 1.14, 0.84, 0.45, 0.70],
+            "v5_lean": [33.66, 0, 1.13, 0.89, 0.46, 0.72]}
+    for v, a in prof.items():
+        a.append(round(max(final[("L", v)]["median"] - sum(a), 0), 2) if ("L", v) in final else 0)
+    scol = ["#257de0", "#ec4647", "#00b894", "#f2a600", "#6a4ce2", "#ee7fac", "#c4c4c4"]
     data["profile_L"] = {"stages": stages, **prof}
-    fig, ax = plt.subplots(figsize=(8, 2.8))
+    fig, ax = plt.subplots(figsize=(9, 3.6))
     for i, v in enumerate(prof):
         left = 0
-        for s, t, c in zip(stages, prof[v], scol):
+        for j, (s, t, c) in enumerate(zip(stages, prof[v], scol)):
             if t:
                 ax.barh(i, t, left=left, color=c, edgecolor="white", linewidth=2, height=0.6,
-                        label=s if i == 0 or (s == "torch norm pass") else None)
+                        hatch="//" if j == len(stages) - 1 else None, label=s)
                 left += t
-        ax.text(left + 0.4, i, f"{left:.1f} ms", va="center", fontsize=8.5, color=INK)
+        ax.text(left + 0.6, i, f"{left:.1f} ms", va="center", fontsize=8.5, color=INK)
     ax.set_yticks(range(len(prof)), [LABEL[v] for v in prof], fontsize=9)
     ax.invert_yaxis()
-    ax.set_xlabel("GPU time of one call at L (ms, torch.profiler)", color=INK, fontsize=9)
+    ax.set_xlabel("one call at L (ms): profiled GPU time per stage + idle up to the harness device time", color=INK,
+                  fontsize=9)
     style(ax)
     ax.grid(axis="x", color=GRID)
     ax.grid(axis="y", visible=False)
     h, lab = ax.get_legend_handles_labels()
     order = [lab.index(s) for s in stages if s in lab]
-    ax.legend([h[i] for i in order], [lab[i] for i in order], frameon=False, fontsize=8, ncol=6, loc="upper center",
-              bbox_to_anchor=(0.5, 1.25))
-    ax.set_xlim(0, 48)
+    ax.legend([h[i] for i in order], [lab[i] for i in order], frameon=False, fontsize=8, ncol=4, loc="upper center",
+              bbox_to_anchor=(0.5, 1.3))
+    ax.set_xlim(0, 75)
     fig.tight_layout()
     fig.savefig(OUT / "vloc_breakdown_L.png", dpi=160)
     plt.close(fig)

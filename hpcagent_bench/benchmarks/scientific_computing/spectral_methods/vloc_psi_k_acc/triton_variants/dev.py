@@ -96,7 +96,7 @@ def main():
                 with profile(activities=[ProfilerActivity.CUDA, ProfilerActivity.CPU]) as p:
                     f(dpsi, h, dv, dk, dnl, *scal)
                     torch.cuda.synchronize()
-                print(p.key_averages().table(sort_by="cuda_time_total", row_limit=14, max_name_column_width=60))
+                print(p.key_averages().table(sort_by="cuda_time_total", row_limit=30, max_name_column_width=60))
         del dev, dpsi, dh0
         torch.cuda.empty_cache()
 
