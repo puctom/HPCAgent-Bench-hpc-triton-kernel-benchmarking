@@ -98,7 +98,7 @@ def foeldcpm(t):
     return alfa * RALVDCP + (f64(1.0) - alfa) * RALSDCP
 
 
-@triton.jit
+@triton.jit(do_not_specialize=["klev", "levels", "ib0", "cw"])
 def cloudsc_monolith_kernel(
     pt,
     pq,
