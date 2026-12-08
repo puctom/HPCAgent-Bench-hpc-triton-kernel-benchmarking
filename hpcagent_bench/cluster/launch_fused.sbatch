@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #SBATCH --job-name=hpcagent-bench-fused
 #SBATCH --ntasks-per-node=1
+#SBATCH --hint=nomultithread
 #SBATCH --mem=0
 #SBATCH --no-requeue
 # One allocation, many independent runs: for a site whose QOS admits one job per user. Every line of <instances>
@@ -17,6 +18,7 @@
 # <instances>: one run per line, `#` comments; started in file order as nodes free up:
 #   <name> <nodes> <checkout> [KEY=VALUE ...] <env file>             a setup env: services.sbatch <env file>
 #   <name> <nodes> <checkout> [KEY=VALUE ...] -- <command> [args]    anything else, run in <checkout>
+#   @hold                                                             release no node (below)
 #   @serve <name> <nodes> <checkout> SERVE_POOL=<pool> [KEY=VALUE ...] -- <command>
 #                                                                     the server of a pool (below), not a run itself
 # e.g. a grade-under regrade:
@@ -25,10 +27,15 @@
 # A run inherits this job's environment (the submitter's, as sbatch passes it) plus its own KEY=VALUE words: name
 # there what differs between checkouts, the interpreter's import path among them.
 # FUSED_NODES (default the allocation's): the nodes this launcher may use, for a second launcher started as a step
-# (srun --overlap) on nodes the first one's ended runs freed. The first launcher must not reuse them: start it with
-# FUSED_AUTO_FREE=0, no pool, and nothing left queued.
+# (srun --overlap) on nodes the first one's ended runs freed; it releases none of them. The first launcher must not
+# reuse them: give it an @hold line, no pool, and nothing left queued.
 # FUSED_MIN_LEFT_SECONDS (default 3600): a queued run is not started with less than this left in the allocation.
-# FUSED_AUTO_FREE (default 1): once nothing is queued, free nodes but the batch host are released to Slurm.
+# A line's own FUSED_LINE_MIN_LEFT=<seconds> word raises that floor for it alone (a long agent run the allocation would
+# cut); it is dropped once less is left. Pool servers keep the job's floor, so a server a running setup lost is still
+# replaced.
+# Scheduling is greedy: whenever nodes free up, every queued run that fits starts, in file order; nodes no queued run
+# fits yet wait for the next end. Once nothing is queued, free nodes but the batch host go back to Slurm, unless the
+# file holds an @hold line (a job script that runs another launcher or step on the same nodes afterwards).
 # Each run logs to <instances dir>/logs/<run id>-<name>.{out,err}; this script logs starts and ends. It exits 1 when a
 # run failed.
 # Inference pools: a setup whose env sets INFERENCE_SOURCE=pool and INFERENCE_POOL_DIR=<pool> serves from the live
@@ -48,13 +55,13 @@ set -uo pipefail
 ulimit -c 0
 INSTANCES="$(realpath "${1:?usage: launch_fused.sbatch <instances>}")"
 LOG_DIR="$(dirname -- "${INSTANCES}")/logs"
-for old in FUSED_MIN_LEFT_S FUSED_POLL_S; do
-    [[ -z "${!old:-}" ]] || { echo "launch_fused: ${old} is renamed ${old}ECONDS" >&2; exit 2; }
-done
 MIN_LEFT_S="${FUSED_MIN_LEFT_SECONDS:-3600}"
 POLL_S="${FUSED_POLL_SECONDS:-30}"
 mkdir -p -- "${LOG_DIR}"
-AUTO_FREE="${FUSED_AUTO_FREE:-1}"
+[[ -z "${FUSED_AUTO_FREE:-}" ]] || { echo "launch_fused: FUSED_AUTO_FREE is gone: nodes are always released once nothing is queued; an @hold line keeps them" >&2; exit 2; }
+# A launcher on FUSED_NODES runs as a step on another launcher's nodes, which are not its own to release.
+AUTO_FREE=1
+[[ -z "${FUSED_NODES:-}" ]] || AUTO_FREE=0
 BATCH_HOST="${SLURMD_NODENAME:-$(hostname -s)}"
 
 mapfile -t free_nodes < <(scontrol show hostnames "${FUSED_NODES:-${SLURM_JOB_NODELIST:?not inside an allocation}}")
@@ -75,16 +82,19 @@ word_value() {
     for word in "${words[@]}"; do [[ "${word}" != "$1="* ]] || { echo "${word#*=}"; return; }; done
 }
 
+# A line that can never start, or is dropped unstarted, fails the job: its experiment did not run.
+dropped=0
 mapfile -t queue < <(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "${INSTANCES}")
 REASSIGN="${FUSED_REASSIGN:-0}"
 # The @serve lines are the pools' server templates (pool -> line), started by fill and reassign, never queued.
 declare -A template_of serve_count
 pools=() lines=()
 for line in "${queue[@]}"; do
+    [[ "${line}" =~ ^[[:space:]]*@hold[[:space:]]*$ ]] && { AUTO_FREE=0; continue; }
     [[ "${line}" == "@serve "* ]] || { lines+=("${line}"); continue; }
     line="${line#@serve }"
     pool="$(word_value SERVE_POOL "${line}")"
-    [[ -n "${pool}" ]] || { echo "$(date -Is) never started (an @serve line names no SERVE_POOL): ${line}"; continue; }
+    [[ -n "${pool}" ]] || { echo "$(date -Is) never started (an @serve line names no SERVE_POOL): ${line}"; dropped=$((dropped + 1)); continue; }
     template_of[${pool}]="${line}"
     serve_count[${pool}]=0
     pools+=("${pool}")
@@ -100,8 +110,11 @@ queue=("${lines[@]}")
 # that starts no line died on `${#name_of[@]}` (job 762148).
 declare -A name_of=() nodes_of=() run_of=() server_pool=() user_pool=() retired=()
 # FUSED_FIRST_INDEX: a second launcher inside the same job (on the nodes the first one's ended runs freed) numbers
-# its runs on from there, so no run id repeats.
+# its runs on from there. With $SCRATCH set, every launcher of the job also claims each id in one shared directory
+# (mkdir is atomic) and skips an id another launcher took: launchers whose ranges meet never share a run id (774025).
 k=$((${FUSED_FIRST_INDEX:-1} - 1))
+RUN_ID_CLAIMS="${SCRATCH:+${SCRATCH}/.hpcagent-bench-run-ids/${SLURM_JOB_ID}}"
+[[ -z "${RUN_ID_CLAIMS}" ]] || mkdir -p -- "${RUN_ID_CLAIMS}"
 failed=0
 
 # line_pool <line> -> the pool a setup line's env serves from (INFERENCE_SOURCE=pool), empty for any other line.
@@ -161,6 +174,13 @@ seconds_left() {
     [[ "${end}" =~ ^[0-9]+$ ]] && echo $((end - $(date +%s))) || echo "${MIN_LEFT_S}"
 }
 
+# seconds_left_known: the seconds left, failing when squeue cannot tell (a line's own floor is then not applied).
+seconds_left_known() {
+    local end
+    end="$(SLURM_TIME_FORMAT=%s squeue -h -j "${SLURM_JOB_ID}" -o %e 2>/dev/null)"
+    [[ "${end}" =~ ^[0-9]+$ ]] && echo $((end - $(date +%s)))
+}
+
 # start <line>: launch the run on the first <nodes> free nodes.
 start() {
     local -a words env=()
@@ -181,6 +201,10 @@ start() {
     fi
     k=$((k + 1))
     run_id="${SLURM_JOB_ID}$(printf '%02d' "${k}")"
+    until [[ -z "${RUN_ID_CLAIMS}" ]] || mkdir -- "${RUN_ID_CLAIMS}/${run_id}" 2>/dev/null; do
+        k=$((k + 1))
+        run_id="${SLURM_JOB_ID}$(printf '%02d' "${k}")"
+    done
     slice="$(IFS=,; echo "${free_nodes[*]:0:n}")"
     free_nodes=("${free_nodes[@]:n}")
     echo "$(date -Is) start ${name} run_id=${run_id} nodes=${slice}"
@@ -260,14 +284,21 @@ reassign() {
 # Start every queued run that fits, in file order (a big run waiting does not hold back a smaller one behind it); a
 # pool setup whose pool has no server starts one first.
 fill() {
-    local i n pool
+    local i n pool floor left
     local -a waiting=()
     if (( $(seconds_left) < MIN_LEFT_S )); then
         ((${#queue[@]} == 0)) || echo "$(date -Is) not starting ${#queue[@]} run(s): under ${MIN_LEFT_S}s left"
+        dropped=$((dropped + ${#queue[@]}))
         queue=()
         return
     fi
     for i in "${!queue[@]}"; do
+        floor="$(word_value FUSED_LINE_MIN_LEFT "${queue[i]}")"
+        if [[ "${floor}" =~ ^[0-9]+$ ]] && left="$(seconds_left_known)" && ((left < floor)); then
+            echo "$(date -Is) not starting ${queue[i]%% *}: ${left}s left, under its FUSED_LINE_MIN_LEFT=${floor}"
+            dropped=$((dropped + 1))
+            continue
+        fi
         n="$(need "${queue[i]}")"
         if ((n <= ${#free_nodes[@]})); then
             pool="$(needs_server "${queue[i]}")"
@@ -313,6 +344,7 @@ for line in "${queue[@]}"; do
         fitting+=("${line}")
     else
         echo "$(date -Is) never started (${n} nodes, the launcher has ${total_nodes}): ${line}"
+        dropped=$((dropped + 1))
     fi
 done
 queue=("${fitting[@]}")
@@ -340,4 +372,5 @@ while ((${#name_of[@]})); do
     reassign
     release_free
 done
+((dropped == 0)) || { echo "$(date -Is) ${dropped} line(s) never started" >&2; failed=1; }
 exit "${failed}"
