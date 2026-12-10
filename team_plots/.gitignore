@@ -1,0 +1,2 @@
+# the repo ignores *.csv; the example inputs are part of the template
+!examples/*.csv

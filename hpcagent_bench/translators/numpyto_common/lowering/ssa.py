@@ -210,6 +210,7 @@ class SsaRenamer:
         version: dict[str, dict[tuple[str, ...], str]],
         scope: SsaScope,
     ) -> None:
+        """Rename the reassigned arrays of a statement list, one version per shape."""
         for i, stmt in enumerate(stmts):
             # Rewrite Load-context Names on the RHS / iter / test BEFORE the version-mint decision
             # (the assignment's RHS reads the old version's storage).
@@ -373,7 +374,10 @@ def rename_reads(stmt: ast.stmt, rename_map: dict[str, str]) -> None:
     Store-context Name of a ``name = ...`` target is left to the version-mint decision."""
     if isinstance(stmt, (ast.Assign, ast.AugAssign)):
         apply_renames(stmt.value, rename_map)
-        if isinstance(stmt, ast.AugAssign):
+        if isinstance(stmt, ast.AugAssign) and isinstance(stmt.target, ast.Name):
+            # ``x += y`` reads and writes the binding in force; its Name target carries ctx=Store.
+            stmt.target.id = rename_map.get(stmt.target.id, stmt.target.id)
+        elif isinstance(stmt, ast.AugAssign):
             apply_renames(stmt.target, rename_map)
         else:
             for tgt in stmt.targets:
@@ -383,14 +387,12 @@ def rename_reads(stmt: ast.stmt, rename_map: dict[str, str]) -> None:
         apply_renames(stmt.test, rename_map)
     elif isinstance(stmt, ast.For):
         apply_renames(stmt.iter, rename_map)
-    elif isinstance(stmt, ast.Expr):
+    elif isinstance(stmt, (ast.Expr, ast.Return)) and stmt.value is not None:
         apply_renames(stmt.value, rename_map)
-    elif isinstance(stmt, ast.Return):
-        if stmt.value is not None:
-            apply_renames(stmt.value, rename_map)
 
 
 def apply_renames(node: ast.expr, rename_map: dict[str, str]) -> None:
+    """Rename the loads under ``node`` per ``rename_map``, in place."""
     if not rename_map:
         return
     for sub in walk_nodes(node):

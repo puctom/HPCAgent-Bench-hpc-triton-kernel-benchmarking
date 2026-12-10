@@ -2,8 +2,10 @@
 
 `containers/inference/serve-private.sbatch` starts a keyed, OpenAI-compatible
 Qwen3.8 SGLang server on one Beverin node that only you can use. `hpcagent_bench/cluster/serve-only.sbatch`, by
-contrast, serves every interface without a key ([`README.md`](README.md)). Contributors:
-[`extending-private-inference.md`](extending-private-inference.md).
+contrast, serves every interface without a key ([`README.md`](README.md)), unless `ACCESS=alps`, which serves an
+experiment's SGLang model under the same rules (section 1) for your own setups on another partition
+([`cross-partition.md`](cross-partition.md)). Both launchers share `containers/inference/private_endpoint.sh`.
+Contributors: [`extending-private-inference.md`](extending-private-inference.md).
 
 | Client | `ACCESS` | Server binds | Connection |
 |---|---|---|---|
@@ -31,7 +33,7 @@ contrast, serves every interface without a key ([`README.md`](README.md)). Contr
 
 | `PRESET` | Hardware | Engine | EDF | Weights | Default `LEGS` | Serve with |
 |---|---|---|---|---|---|---|
-| `mi300` | 4x MI300A | SGLang | `hpcagent-bench-sglang-mi300-latest` | `Qwen/Qwen3.8-27B-FP8` | `tp4:0.306` | `tp4:0.306` |
+| `mi300` | 4x MI300A | SGLang | `hpcagent-bench-sglang-mi300-latest` | `Qwen/Qwen3.8-27B` | `tp4:0.306` | `tp4:0.306` |
 | `mi200` | 8x MI250X, 64 GiB each | vLLM 0.28 | `hpcagent-bench-vllm-mi200-latest` | `Qwen/Qwen3.8-27B` (BF16) | `tp8:0.85` | `tp8:0.85` |
 
 Both serve a 262144-token context and 128 running requests with the qwen3 reasoning and qwen3_coder
@@ -113,16 +115,16 @@ PRESET=mi300 MODE=serve DRY_RUN=1 bash "$L"                                   # 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PRESET` | required | `mi300` |
+| `PRESET` | required | `mi300` or `mi200` |
 | `MODE` | `smoke` | `smoke`: start, check (401/200, tool gate, load probe) and stop each leg. `serve`: first leg only, held until the job ends |
 | `ACCESS` | `tunnel` | `tunnel` or `alps` |
 | `LEGS` | per preset | `tp<N>:<mem-fraction-static>` entries, N up to the node's GPUs; entry i listens on `API_PORT + i` |
 | `API_PORT` | `30000` | first entry's port |
 | `KEY_FILE` | `~/.config/hpcagent-bench/<preset>-endpoint.key` | key file |
-| `SERVED_MODEL` | `hpcagent-bench-vllm` | name clients send |
-| `EDF`, `MODEL_REPO`, `HF_HOME` | per preset | image, weights repo, weights cache |
+| `VLLM_SERVED_MODEL` | `hpcagent-bench-vllm` | name clients send |
+| `EDF`, `VLLM_MODEL`, `HF_HOME` | per preset | image, weights repo, weights cache |
 | `EXTRA_ARGS` | empty | extra SGLang flags, placed before `--host` |
-| `READY_TIMEOUT` | `3600` | seconds to wait for `/health` 200 |
+| `VLLM_READY_TIMEOUT_SECONDS` | `3600` | seconds to wait for `/health` 200 |
 | `LOAD_CONCURRENCY` | `16` | concurrent requests in the smoke load probe |
 | `--time` | `04:00:00` | Slurm walltime |
 

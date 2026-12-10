@@ -1,11 +1,18 @@
 # Plugins: extending the benchmark without editing it
 
-Every plugin adds optimizers, of two kinds:
+A plugin adds four kinds of things:
 
 - a **packet** an LLM agent runs: its skill pages, agent tools, judge routes and the prompt overlays it applies
   (`plugins/autokernel`);
 - a **flavor** that runs without an LLM: a `FlavorOptimizer` run over shipped columns, each pairing a framework
-  column run as `hpcagent-bench agent <column>` ([Flavors](#flavors)).
+  column run as `hpcagent-bench agent <column>` ([Flavors](#flavors));
+- a **tuner** that runs without an LLM: a function of one episode in `tuners/`, which scores candidates through the
+  judge as often as it likes and submits its pick, run as `TUNER=<name>` in a tuner setup
+  ([gymnasium.md](gymnasium.md#tuner-flavor-plugin));
+- a **harness**: the loop of one episode for one model, launched by the driver like a built-in one
+  ([Harnesses](#harnesses)).
+
+What a plugin is next to the judge and the harness: [README.md](README.md#how-to-extend).
 
 A plugin lives in a folder of its own, described by one `plugin.toml`. The plugins shipped with the repository live
 in `plugins/`; a plugin of your own can be dropped in beside them, kept anywhere else and named in
@@ -45,19 +52,22 @@ python -m hpcagent_bench.prompt_build --packet hello --show
 Name the packet in an experiment with `PACKETS=hello`. Everything below is optional. `plugins check` is the one
 command to run before a first job: startup does not resolve these names, so a typo otherwise surfaces when an agent
 starts. A plugin whose routes or optimizers import its own package needs `python -m hpcagent_bench.plugins install`
-first. `plugins/autokernel` is the small example; NestForge, pinned in `.github/user-plugins.toml`, is the large one.
+first. `plugins/autokernel` is the small example; tactics (`dace-tactics` on PyPI) is the large one.
 
 ## Layout
 
 ```
 my_plugin/
-  plugin.toml              # everything the plugin declares: phases, packets, flavors, install, ci
+  plugin.toml              # everything the plugin declares: phases, packets, flavors, harnesses, overrides,
+                           # gates, api, install, hooks, ci
   __init__.py              # optional; the folder is imported as a package either way
   tools/<tool>.py          # agent-side @tool modules
   routes/<route>.py        # judge-side @route modules
+  tuners/<tuner>.py        # @tuner modules (gymnasium.md): one episode each, a client of the judge
   skills/<page>/SKILL.md   # skill pages, read by the agent on demand
   prompt/*.yaml, *.md      # prompt overlays its packets list, and the texts they read (any path inside the folder)
   agents/<name>.md         # subagents a packet offers (Claude Code subagent files)
+  run_<harness>.py         # a harness's runner (any path inside the folder)
 ```
 
 The folder is imported as the package `hpcagent_bench_plugins.<name>`, so a route imports a helper next to it as
@@ -156,6 +166,23 @@ carries the `next_phase` tool: it ends that phase, the judge calls each followin
 the next agent phase, the first again after the last. A tool of a later agent phase is refused until then. Every grade
 row records its phase (`grades.phase`). The plugin's tools must be served at `/<plugin name>/<tool>`.
 
+### The harness a packet runs on
+
+A packet may name the harness its setups run on:
+
+```toml
+[packets.my_packet]
+name = "My Packet"
+harness = "openhands"                       # default: any harness
+```
+
+A setup that names the packet and no harness runs on that harness and records it. A setup that names another
+harness is refused. One check, `hpcagent_agent.driver.harnesses.refusal`, decides whether a packet runs on a harness;
+it also refuses a packet that narrows the built-in tools ([Built-in tools](#built-in-tools)) or offers subagents
+([Subagents](#subagents)) on a harness that cannot. `submit.sh` runs it before it stages a setup
+(`python -m hpcagent_bench.packets --harness`), and the driver again before it starts an agent. `plugins check`
+reports a packet that names no registered harness, or one its own tools or subagents rule out.
+
 ## Agent tools
 
 A tool is a `@tool` module, as in [skills-and-tools.md](skills-and-tools.md), with `core=False`: it is served only to
@@ -187,16 +214,103 @@ image carries no `hpcagent_bench` and no plugin dependencies, so an agent-side t
 `Spec(..., hints=registry.Hints(read_only=True, idempotent=True))` lists the tool with those MCP annotations
 (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`); a hint left `None` is not sent.
 
+### A plugin's own MCP server
+
+A plugin can ship an MCP server of its own instead of, or beside, `@tool` modules. The agent then gets it next to the
+benchmark's server, in the setups whose packet names it, and sees its tools as `mcp__<name>__<tool>`:
+
+```toml
+[packets.my_packet]
+name = "My packet"
+mcp = ["my_server"]
+
+[mcp.my_server]
+command = "{python}"                       # the agent's interpreter; [install] with role "agent" puts the package there
+args = ["{root}/mcp/server.py"]            # {root}: the plugin folder
+env = { MY_SERVER_MODE = "fast" }          # on top of the agent's environment
+```
+
+The server is a stdio MCP server and needs nothing from the benchmark (`tests/sample_plugin/server/sample_server.py` is
+a 30-line one). It runs where the agent's commands run, inside the agent's sandbox and network policy, and its calls
+are in the episode's transcript like any other tool call. A name is an identifier; `hpcagent_bench` (the benchmark's
+own server) and a name two plugins declare are refused by `plugins check`, as is a packet naming a server no plugin
+declares.
+
+### An MCP server in the judge
+
+A plugin whose tools run in the judge (where its package and dependencies live) can serve them as an MCP server on
+one of its judge routes. The benchmark's own MCP server then lists that route and serves its tools as plugin tools,
+so the plugin writes no agent-side wrapper and keeps no copy of its tool table for the agent image:
+
+```toml
+[packets.my_packet]
+name = "My packet"
+tools = ["my_tool", "my_other_tool"]        # names the route lists; gated by phase and blind mode as any plugin tool
+
+[judge_mcp]
+route = "my_plugin/mcp"                     # a route of the plugin: one JSON-RPC message per POST, a JSON answer
+meta = { modes = "MY_PLUGIN_MODES" }        # params._meta["modes"] of every call: the packet env's comma-separated names
+preview = ["my_other_tool"]                 # withheld in blind mode, like score and profile
+timeout_s = 3600                            # a tools/call's wait; default HPCAGENT_BENCH_TIMEOUTS_JUDGE_S
+```
+
+When a setup's packet names tools no module registers, the agent's MCP server POSTs `tools/list` to the route and
+registers every listed tool under its name, description, input schema and annotations, unaltered; the description's
+first line is the prompt bullet. A call is POSTed as `tools/call` with the model's arguments and, in
+`params._meta`, the kernel, the token spend, `episode_id`, `optimizer` and the `meta` settings; the judge's
+`episode_id` and `rank` ride beside the message as on every judge call. The model reads the result's
+`structuredContent`, else its text. A call waits `timeout_s` (default: a judge call's wait,
+`HPCAGENT_BENCH_TIMEOUTS_JUDGE_S`), never past a terminal route's: the router's upstream timeout plus 300 s, so a tool
+that runs longer needs that timeout raised too. The route validates the arguments against the schema it listed. A listing that
+fails stops the setup, and a packet tool the route does not list is refused as any unknown tool. `plugins check`
+refuses a `route` no module registers; it cannot list a judge route, so it does not check the packet's tool names.
+The `submit`, `score` and `profile` replacements stay `[overrides.<tool>]` blocks.
+
+### Replacing `submit`, `score` or `profile`
+
+A plugin whose agent writes no code (tactics: the program is what the moves made of it) replaces the core tools
+that take code, for the packets that list the tool's name under `tools`:
+
+```toml
+[overrides.submit]
+build = "my_plugin/finalize?terminal=1"   # the judge path POSTed first; here it queues as the /submit it feeds
+description = "Finalize the program as your moves left it and submit that library for the recorded grade. Takes no code."
+
+[overrides.profile]
+build = "my_plugin/finalize"
+description = "Finalize the program and show where that library's time goes. Takes no code; never scored."
+```
+
+The served tool keeps the core tool's input without the submission fields (`source`, `library`, `build`, `language`,
+`requests`, ...), so `submit` and `score` take no argument and `profile` keeps its instruments. A call POSTs `build`
+with the kernel; the route answers `{"result": {"library": "<path in the shared folder>", "workspace_bytes": ...}}`
+and those submission fields go to the core tool, which grades the library as a prebuilt-library submission (the
+packet sets `env = { HPCAGENT_BENCH_SERVICE_INPUT_MODE = "library" }`). An `error` answer ends the call and nothing is graded. The
+description is also the prompt bullet, except for `submit`, whose bullet stays the submission mode's. `plugins check`
+refuses an override of a name that is no core tool and a `build` whose route no module registers. A replacement that
+needs more than this is a tool module registering itself with `@tool(..., name="submit", overrides=True)`.
+
 ## Judge routes
 
-A route is a `@route` handler (`hpcagent_bench.harness.routes`). A route that changes state answers `POST` and keeps
-its state per episode in an `EpisodeStore`, so no two agents share it:
+A route is a `@route` handler. Route code imports the benchmark through one module, `hpcagent_bench.plugin_api`:
+`route`, `RouteRequest`, `EpisodeStore`, `Judge`, `DeviceSlot`, the wire types `JudgeAnswer` and `JudgeError` (with
+`JUDGE_FAULT_CAUSE` as the `cause` of a failure that is the judge's own), `agent_root` (an episode's folder),
+`Target` and `canonical_parallel_form_target` (CPU or GPU). A plugin that declares
+
+```toml
+api = 1
+```
+
+in its manifest has `plugins check` refuse any other `hpcagent_bench.*` import in its `routes/`, so a release that
+moves an internal name fails the plugin at its check and not in a route call. Without `api` the routes are not
+scanned. A route that changes state answers `POST` and keeps its state per episode in an `EpisodeStore`, so no two
+agents share it:
 
 ```python
 # routes/my_tool.py
 from http import HTTPMethod, HTTPStatus
 
-from hpcagent_bench.harness.routes import EpisodeStore, Judge, RouteRequest, route
+from hpcagent_bench.plugin_api import EpisodeStore, Judge, RouteRequest, route
 
 STATES: EpisodeStore[MyState] = EpisodeStore(MyState)   # built from the episode id on first use
 
@@ -212,10 +326,28 @@ def my_tool(judge: Judge, request: RouteRequest) -> None:
 ```
 
 `judge.device_slot(terminal=True)` queues ahead of exploration as `/submit` does: for work a submission waits on, and
-nothing else.
+nothing else. `with judge.client_left() as gone:` gives the event set once the request's client disconnected, for a
+route's own long work to stop on (the judge watches only its graded routes itself).
 
 The router relays every request it does not answer itself. A `POST` reaches the handler only from an episode the
 run started, carrying that episode's token, as on `/score`; the judge has already checked the rank.
+
+## Gates
+
+A plugin that grades differently (a check of its own for one anti-cheat gate) declares the replacement, in the
+shape of `anticheat.replace` in `config.yaml`:
+
+```toml
+[gates]
+plausibility = "my_package.gates:plausible"   # <post-run gate key> = "package.module:attr"
+```
+
+The table is a declaration: a deployment adopts it by setting `anticheat.replace` (or leaves gates out with
+`anticheat.disabled` / `gates` in `experiments.toml`), and every grade records the gate keys it ran
+([anti_cheat.md](../anti_cheat.md)). `plugins check` refuses a key that is no post-run gate and a symbol that does
+not resolve to a callable, and for a table that passes it prints the `anticheat.replace` map that adopts it, with
+the reminder that no grade runs the plugin's checks until a deployment sets that map. A manifest cannot switch a
+gate off.
 
 ## Subagents
 
@@ -240,7 +372,7 @@ token cap counts one call less per subagent than `result.modelUsage` reports. Th
 conversation with the file's body as its system prompt and only the `tools` it lists (all of its parent's when it
 lists none; never `task` itself). A subagent's calls go to the episode's `usage.jsonl`, so its tokens count against
 the same budget; its transcript is `<harness>.subagent-<n>-<name>.jsonl`. Other harnesses refuse a packet with
-subagents.
+subagents (`harnesses.refusal`).
 
 ## Built-in tools
 
@@ -248,17 +380,45 @@ A packet narrows the agent's built-in tools with `env = { HPCAGENT_BENCH_NATIVE_
 Claude Code's names. The claude CLI takes them as `--tools`. The `anthropic` and `openai` harnesses offer `bash` for
 `Bash` and `read` for `Read`, and refuse any other name, so a packet without `Bash` has no shell on them either. `read`
 takes a `path` and an `offset` and returns a long file in pieces, which keeps skill pages readable. Other harnesses
-refuse a packet that narrows the tools.
+refuse a packet that narrows the tools (`harnesses.refusal`).
+
+## Harnesses
+
+A `[harnesses.<name>]` block ships a harness. It keeps the runner contract of a built-in runner
+([agent-harness.md](agent-harness.md#runner-contract)): the same argv, environment, `usage.jsonl` and
+`harness-end.json`, and the driver owns the wall clock, the token limits, the submission and the cost.
+
+```toml
+[harnesses.myagent]
+name = "My Agent"                           # the display name a figure prints
+runner = "run_myagent.py"                   # the runner script, a file of the plugin
+api = "openai"                              # or "anthropic": the wire format it speaks to the model server
+tools = "mcp"                               # or "shell": hpcagent-bench-tool on PATH
+install = ["uv", "pip", "install", "--python", "{python}", "-r", "{root}/requirements.txt"]
+imports = ["myagent.loop"]                  # checked when its venv is built
+```
+
+`plugins/optimas` is the shipped example. `HPCAGENT_BENCH_AGENT_HARNESS=myagent` (or `HARNESSES=myagent` at submission) runs it. The driver starts
+`<launch venv>/harness/myagent/bin/python <plugin>/run_myagent.py` with the argv of the built-in runner of the same
+`api` (`openai` or `anthropic`), plus `--mcp-config` for `tools = "mcp"`. Its setups read the `harness-native` prompt
+layer for `mcp` and `harness-cli` for `shell`. The agent launch venv builds its venv at job start (`python -m
+hpcagent_agent.plugins harnesses`, from `containers/images/lib/launch_venv.sh`): a fresh venv on the pinned harness
+Python, the checkout's `agent/` on its path (so the runner imports `hpcagent_agent.harness.runner_common`), `install`
+run into it in a writable copy of the plugin folder (`{python}` is the venv's interpreter, `{root}` the copy), then
+every module of `imports` imported; `hpcagent_bench` must not be importable from it. Nothing is baked into an image.
+The name joins the harness registry (`hpcagent_agent.driver.harnesses.runners`), which the driver, `submit.sh`,
+`record_identity.sh` and the results vocabulary read, so no file of the benchmark changes. A name a built-in harness
+or another plugin already has is refused.
 
 ## Flavors
 
 A `[flavors.<key>]` block adds one column `<extended>_<key>` per shipped column it `extends`:
 
 ```toml
-[flavors.my_tuner]
-name = "My tuner"                         # printed after the extended column's name on a figure
-full_name = "My tuner (searched)"         # printed by a table
-optimizer = "my_package.tuners:MyTuner"
+[flavors.my_search]
+name = "My search"                         # printed after the extended column's name on a figure
+full_name = "My search (searched)"         # printed by a table
+optimizer = "my_package.search:MySearch"
 extends = ["dace_cpu_canon", "dace_cpu_parallel", "dace_cpu_autoopt"]
 ```
 
@@ -272,6 +432,28 @@ N episodes at once against one local judge, each a tuner run bound to its own ru
 queued; once every episode ended, the queue is graded one submit at a time on the quiet machine, into
 `DIR/results.db`. Kernels and flavors are comma-separated. A recorded grade needs the secret seeds
 (`HPCAGENT_BENCH_SEEDS_PUBLIC_OK=1` for a local trial on the public ones).
+
+## A plugin's record of an episode
+
+What a plugin decided and what it cost (a tuner's winning configuration, the candidates it built, its search seconds)
+can be kept beside the grade: a JSON value under a version of the plugin's own, which the benchmark stores and never
+interprets. A flavor calls `self.keep_record(schema_version, data)` before it delivers; a route writes it with
+`plugin_api.keep_record(agent_root(episode), "<plugin>", schema_version, data)`. Either leaves
+`plugin_records/<plugin>.json` in the episode's folder, replacing an earlier one, and the judge stores every record
+there with each `/submit` grade it records (table `plugin_records`, [results_db.md](../results_db.md)). A record over
+256 KiB (`plugin_records.CAP_BYTES`) is refused when kept; a file over it, a link or one that does not parse is
+passed over at the grade, which is recorded all the same. The agent can write its folder too, so a record is the
+plugin's account, not evidence the judge checked. An analysis reads it back by setup, kernel and episode:
+
+```python
+from hpcagent_bench.stats import plugin_records
+
+for kept in plugin_records.load(db, setup="alloy-llr40", plugin="alloy"):
+    kept.kernel, kept.episode, kept.record.schema_version, kept.record.data
+plugin_records.latest(db, "alloy-llr40", "s212", "alloy-llr40.n0.p1.w1", "alloy")  # None: no record kept
+```
+
+A canon-sweep row keeps no record: a flavor runs as an optimizer, which no deterministic sweep selects.
 
 ## Where plugins come from
 
@@ -310,10 +492,53 @@ venv runs the install per role (`python -m hpcagent_agent.plugins install --role
 `containers/images/lib/launch_venv.sh`) right after its `uv sync`. The plugins' sources are part of that venv's cache
 key (`python -m hpcagent_bench.plugins fingerprint`), so a changed plugin gets a fresh venv.
 
-A results row records each plugin as `name:<digest>`: the sha256 of its folder's files, without what an install copy
-leaves out (`.git`, `.venv`, `__pycache__`, and a top-level `build`, `dist` and `*.egg-info`), plus `+<commit>` of an
+A results row (`setups.plugins`) records each plugin its setup uses as `name:<digest>`: the plugins that declare a
+packet the setup reaches, its harness or the flavor it runs, and every plugin with a `[hooks]` `job_init` (it runs on
+the node of every setup). A plugin the setup does not use is not recorded, so adding or editing one changes no other
+setup's row. The digest is the sha256 of the plugin folder's files, without what an install copy leaves out (`.git`, `.venv`, `__pycache__`, and a top-level `build`, `dist` and `*.egg-info`), plus `+<commit>` of an
 `[install]` root in git (`-dirty` with uncommitted changes, `-status-unknown` when git cannot tell). The launch venv's key is the same digest over the
 install roots.
+
+## Job-start hook
+
+A plugin that needs a node set up once per job -- a profiler preload, a library cache, a driver setting -- says so
+in its `plugin.toml`:
+
+```toml
+[hooks]
+job_init = "pkg.mod:run"                    # package.module:function, no arguments but the context
+job_init_required = false                   # true: a failure of the hook fails the launch
+```
+
+The images' entrypoint (`containers/images/lib/launch_venv.sh`) runs it once per node and role, after the launch
+venv exists and before the service starts: the hook's interpreter is the venv (`pkg.mod` may be the package the
+plugin's `[install]` puts there, or a module the plugin folder itself ships), and the function runs with one
+argument, a context mapping:
+
+| key | value |
+|---|---|
+| `plugin`, `root` | the plugin's name and folder |
+| `workspace`, `venv`, `home` | the checkout the venv synced, the venv, its node-local home |
+| `env_file` | where the hook may write `env.sh` (see below) |
+| `role` | `"judge"` or `"agent"` |
+| `environ` | a snapshot of the environment the entrypoint saw |
+
+Start, end, duration and status of every hook go to the job log. A hook that fails is a log line and the service
+starts without it (the default, `job_init_required = false`); a plugin whose runs mean nothing without its hook (a
+profiler that must be preloaded) sets `job_init_required = true`, and its hook's failure then stops the launch on
+that node before any service starts. What ran is stamped beside the venv (`job-init.json`, with each hook's status,
+whether it was required, and duration) and the plugin names are exported to the service environment as `HPCAGENT_BENCH_JOB_INIT` -- a judge or
+agent that wants the fact in its own records reads it there.
+
+A hook may write `env.sh` at `env_file`; the entrypoint sources it into the service environment of every step of
+the node, ahead of the launch's own exports. The precedence is: a step's own assignments win over the hook's
+`env.sh`, which wins over the image's and an EDF's `[env]`; the launch's own exports (`VIRTUAL_ENV`, `PATH`,
+`HPCAGENT_BENCH_IMAGE_PYTHON`, the TileLang site) are re-exported after it, so a hook can prepend to `PATH` but
+cannot point the service away from the venv.
+
+The hook runs inside the venv build's once-per-node gate, so a job that lands on a node whose venv (of the same
+pins) already exists does not run it again -- the environment the earlier hook left is what it joins. A changed
+plugin changes the venv's key, which is a fresh home and a fresh run of the hook.
 
 ## OpenMP runtime
 
@@ -329,13 +554,21 @@ OpenBLAS, FFTW and the other OpenMP-linking libraries rebuilt against it, the sa
 plugin's library in. A tuner episode of the plugin's flavor re-executes itself in that context before it starts.
 Where there are none (a login node, CI), nothing changes.
 
-## Checked in CI
+## Compiler toolchains
 
-A plugin's `[ci]` block names what the benchmark's `user-plugins` CI job runs for it: each optimizer (an
-`hpcagent-bench agent` name, typically a stub agent the plugin ships as a flavor that drives its packet's tools with a
-seeded choice) runs one tuner episode per kernel against a judge, and the judge must grade the submission correct
-(`tests/test_user_plugin_episodes.py`, `-m user_plugins`). The job installs the plugins `.github/user-plugins.toml`
-pins (repository, commit, plugin folder) and nothing else of them enters the benchmark.
+A plugin's judge-side code may build kernels with the image's toolchains, found on `PATH` by their bare names. Both
+judge images have LLVM 22: `clang`, `clang++`, `opt`, `llc`, and MLIR's `mlir-opt` and `mlir-translate`, so a plugin
+can build through an agent's own pass pipeline. Polygeist (`cgeist`, `polygeist-opt`), which lowers C to affine
+MLIR, is in the AMD image only; a plugin that needs it declines on the CPU image, naming what is missing. IR from
+`clang` must go to the `opt` of the same installation: `/usr/lib/llvm-22/bin` on the CPU image, the Spack view
+`/opt/view/bin` on the AMD image.
+
+## Checked in the plugin's own CI
+
+The benchmark's CI installs no plugin. A plugin's repository checks itself against a benchmark tag: its `[ci]` block
+names the episodes to run, each optimizer (an `hpcagent-bench agent` name, typically a stub agent the plugin ships as
+a flavor that drives its packet's tools with a seeded choice) runs one tuner episode per kernel against a judge, and
+the judge must grade the submission correct (`tests/test_user_plugin_episodes.py`, `-m user_plugins`).
 
 ```toml
 [ci]
@@ -345,14 +578,44 @@ language = "cpp"
 packets = { dace_cpu_canon_my_stub = "my_packet" }  # the packet an episode runs under, for a stub that walks its phases
 ```
 
-An outside repository pins a benchmark tag and runs the same check in its own CI:
+The plugin's CI checks out the benchmark at a tag (the episode test lives in its `tests/`) and runs it with the
+plugin folder exported:
 
 ```yaml
-- run: pip install "hpcagent-bench @ git+https://github.com/spcl/HPCAgent-Bench@<tag>"
-- run: python -m hpcagent_bench.plugins install
-  env: {HPCAGENT_BENCH_USER_PLUGIN_DIRS: "${{ github.workspace }}/my_plugin"}
-- run: python -m hpcagent_bench.plugins check
-  env: {HPCAGENT_BENCH_USER_PLUGIN_DIRS: "${{ github.workspace }}/my_plugin"}
+env: {HPCAGENT_BENCH_USER_PLUGIN_DIRS: "${{ github.workspace }}/my_plugin"}
+steps:
+  - uses: actions/checkout@v5
+  - uses: actions/checkout@v5
+    with: {repository: spcl/HPCAgent-Bench, ref: <tag>, path: hpcagent-bench, submodules: recursive}
+  - run: pip install -e ./hpcagent-bench
+  - run: python -m hpcagent_bench.plugins install && python -m hpcagent_bench.plugins check
+  - run: cd hpcagent-bench && python -m pytest -rfEs -m user_plugins tests/test_user_plugin_episodes.py
 ```
 
-A first-class plugin goes in `.github/user-plugins.toml` instead, pinned by commit.
+## Stability
+
+A plugin works without any edit to this repository, so what a plugin touches is pinned by
+`tests/test_plugin_stability.py`: the exported names of `hpcagent_bench.plugin_api` and of the agent-side tool API a
+plugin's `tools/` imports (`hpcagent_agent.tools.registry`, `http_json`, `coded`), each with its signature
+(`tests/plugin_surface.json`); the `plugin.toml` schema (`tests/plugin_manifest_schema.json`), which only grows; and a
+sample plugin (`tests/sample_plugin`) that must install, check, serve its tool and answer a call on its own MCP
+server. A name that is removed or changes
+signature moves `API_VERSION` (and a plugin's `api` with it); a new optional manifest field or a new exported name
+does not, and is recorded with `python -c "from tests.test_plugin_stability import write_snapshots; write_snapshots()"`. A removed or renamed manifest field,
+a field made required or a narrowed type moves the `Literal` of `Manifest.api`.
+
+## Pinning a plugin for a study
+
+The benchmark ships no plugin pins. A study, or the plugin's repository, keeps its own pins file, and
+`helpers/scripts/user_plugins.py` unpacks what it names (`--pins FILE`, or `HPCAGENT_BENCH_USER_PLUGIN_PINS`):
+
+```toml
+[plugins.tactics]
+package = "dace-tactics"     # a PyPI release: its sdist, unpacked
+version = "0.1.2"
+folder = "plugin/tactics"    # the plugin folder inside it
+```
+
+A plugin with no release yet takes `repository` and `commit` in place of `package` and `version`.
+`checkout DEST [NAME ...]` prints the plugin folders, `:`-joined, for `HPCAGENT_BENCH_USER_PLUGIN_DIRS`;
+`bump [NAME ...]` moves each pin to its distribution's newest PyPI release.
