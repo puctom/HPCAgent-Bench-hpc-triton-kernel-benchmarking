@@ -1,6 +1,7 @@
 """Tables + plots for the vloc_psi_k_acc Triton variants, from the harness ledger (results/ledger.db) and the
 dev-loop JSON lines (results/vloc_logs/*.jsonl). Login node (CPU only), from the repo root:
-    uv run python <this folder>/report.py --list              # sessions (stamps) recorded by bench.sh
+    uv run python <this folder>/report.py --canon             # latest validated triton-<v> runs in profiling/canon.db
+    uv run python <this folder>/report.py --list              # sessions (stamps) recorded by bench.sh before 2026-12-10
     uv run python <this folder>/report.py --session latest    # console table + results/vloc/session_<stamp>.png
     uv run python <this folder>/report.py                     # the 2026-12-03 write-up -> results/vloc/README.md + plots
 Run labels written by vloc_bench.sh: vloc-<preset>-<stamp>/<variant>. Times are the harness's device medians
@@ -13,6 +14,7 @@ import json
 import pathlib
 import sqlite3
 import statistics
+import sys
 
 import matplotlib
 
@@ -128,11 +130,48 @@ def session(R, stamp):
     print(f"\nplot: {out}")
 
 
+CANON_LABELS = ["v0", "v1", "v3", "v4", "v5", "v2", "v2b", "xfill"]
+
+
+def canon(db):
+    """Console table from the team canon.db (bench.sh since 2026-12-10): per preset and version the median of the
+    stored repetitions with its 95% CI (team_plots.stats, Hoefler & Belli), and the speedup over v0."""
+    sys.path.insert(0, str(REPO))
+    from team_plots import stats
+
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    got = {}
+    for preset, run, reps, ts in con.execute(
+        "SELECT preset, run, reps_ms, ts_ms FROM canon WHERE kernel='qe_vloc_psi_k_acc' AND run LIKE 'triton-%' "
+        "AND validated=1 AND reps_ms IS NOT NULL ORDER BY ts_ms"
+    ):
+        got[(preset, run.removeprefix("triton-"))] = json.loads(reps)  # a rerun replaces the older row
+    labels = [v for v in CANON_LABELS if any(k[1] == v for k in got)]
+    print(f"{db}: median ms [95% CI], n reps; speedup = v0 median / median\n")
+    print(f"{'preset':8s}" + "".join(f"{v:>28s}" for v in labels))
+    for p in PRESETS:
+        if not any(k[0] == p for k in got):
+            continue
+        line, base = f"{p:8s}", got.get((p, "v0"))
+        for v in labels:
+            r = got.get((p, v))
+            if not r:
+                line += f"{'-':>28s}"
+                continue
+            m, (lo, hi) = stats.median(r), stats.median_ci(r)
+            sp = f" {stats.median(base) / m:.2f}x" if base else ""
+            line += f"{fmt(m) + ' [' + fmt(lo) + '-' + fmt(hi) + ']' + sp:>28s}"
+        print(line)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--session", help="'latest' or a bench.sh stamp (YYYYmmdd-HHMMSS): table + plot of that run")
     ap.add_argument("--list", action="store_true", help="list recorded sessions")
+    ap.add_argument("--canon", nargs="?", const=str(REPO / "profiling/canon.db"), help="table from the team canon.db")
     a = ap.parse_args()
+    if a.canon:
+        return canon(a.canon)
     R = rows()
     if a.list:
         for st in sorted({r["stamp"] for r in R}):
