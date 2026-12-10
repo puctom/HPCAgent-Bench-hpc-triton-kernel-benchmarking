@@ -3,17 +3,17 @@
 Profile ONE call of your kernel (all its GPU kernels) with the counters the roofline needs, export them as CSV,
 then sum them here:
 
-    ncu --metrics dram__bytes_op_read.sum,dram__bytes_op_write.sum,gpu__time_duration.sum,\
+    ncu --metrics dram__bytes_op_read.sum,dram__bytes_op_write.sum,\
 sm__sass_thread_inst_executed_op_fadd_pred_on.sum,sm__sass_thread_inst_executed_op_fmul_pred_on.sum,\
 sm__sass_thread_inst_executed_op_ffma_pred_on.sum,sm__sass_thread_inst_executed_op_dadd_pred_on.sum,\
 sm__sass_thread_inst_executed_op_dmul_pred_on.sum,sm__sass_thread_inst_executed_op_dfma_pred_on.sum \
         -o myrun python my_one_call.py
     ncu --import myrun.ncu-rep --csv --page raw > myrun.csv
-    python team_plots/ncu_counts.py myrun.csv --label v3 --precision fp64 [--ms 765.0]
+    python team_plots/ncu_counts.py myrun.csv --label v3 --precision fp64
 
-Prints ``label,flops,bytes,ms``. flops = add + mul + 2 * fma thread instructions of the precision; bytes = DRAM
-read + write; ms = ``--ms`` (use the harness median: the profiled run is slowed down by ncu) or else the summed
-kernel time (GPU time only, without launch gaps).
+Prints ``label,flops,bytes``: flops = add + mul + 2 * fma thread instructions of the precision; bytes = DRAM read +
+write. No time: the roofline takes the time of a version from the harness CLI's canon.db (``roofline.py
+--canon-db``), never from a profiled run (ncu slows it down and misses the host side of the call).
 
 WARNING: these are EXECUTED flops. ncu counts every fp instruction any thread ran, including lanes that redo the
 same work as other lanes, padded / masked elements and recomputation, each as often as it ran. Compare them with
@@ -70,7 +70,6 @@ def totals(path: str, precision: str) -> dict:
         "kernels": len(data),
         "flops": flops,
         "bytes": total("dram__bytes_op_read.sum") + total("dram__bytes_op_write.sum"),
-        "seconds": total("gpu__time_duration.sum"),
     }
 
 
@@ -79,11 +78,9 @@ def main() -> None:
     ap.add_argument("csv", help="ncu --csv --page raw export")
     ap.add_argument("--label", required=True)
     ap.add_argument("--precision", choices=("fp32", "fp64"), required=True)
-    ap.add_argument("--ms", type=float, help="time of one call (default: summed kernel time)")
     a = ap.parse_args()
     t = totals(a.csv, a.precision)
-    ms = a.ms if a.ms is not None else t["seconds"] * 1e3
-    print(f"{a.label},{t['flops']:.0f},{t['bytes']:.0f},{ms:.4f}")
+    print(f"{a.label},{t['flops']:.0f},{t['bytes']:.0f}")
 
 
 if __name__ == "__main__":

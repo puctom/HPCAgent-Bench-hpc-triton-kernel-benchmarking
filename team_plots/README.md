@@ -13,6 +13,18 @@ report template (Pueschel) and Hoefler & Belli, "Scientific Benchmarking of Para
 | `ncu_counts.py` | Sums flops and DRAM bytes of one call from an Nsight Compute export, for `roofline.py`. |
 | `examples/` | Input CSVs with real measurements (minife, cg) and the figures made from them. |
 
+## Where the times come from
+
+**Every time comes from the harness CLI's database, `canon.db`** (`hpcagent-bench run-framework ... --canon-db
+profiling/canon.db --canon-run triton-<version>`, with validation): 1 warm-up call, 20 timed calls, fresh inputs with
+new values before every call. `speedup.py --canon-db` and `roofline.py --canon-db` read the stored repetitions and
+compute the medians and CIs themselves, so no time is ever typed in by hand. Do not time a version with your own
+script or take a time from a profiler (torch.profiler, nsys, ncu slow the run down and see only part of the call).
+
+A time in a CSV is only for something that cannot run in the CLI (a vendor library, another CUDA code). Measure it
+the same way: fresh device copies of all inputs before each call, everything the call needs (conversions, setup,
+analysis) inside the timed region, 1 warm-up and 20 timed calls, CUDA events around the whole call.
+
 Everything runs on the login node (no GPU): `matplotlib` is in the repo's venv.
 
 ## Speedup plot
@@ -35,13 +47,14 @@ Every bar shows its absolute time, and the baseline's time is in the heading (or
 the baselines differ): a ratio is never shown without the absolute values (Hoefler Rule 1).
 
 ```bash
-python team_plots/speedup.py team_plots/examples/minife_versions.csv --baseline-name Numba \
-    --title "minife CG, XL, fp64, RTX 5060 Ti" --out figures/minife_speedup
-# straight from the harness database (validated triton-<version> runs vs a baseline run; medians and CIs from the
-# 20 stored repetitions):
+# from the harness database (the default way: validated triton-<version> runs vs a baseline run; medians and CIs
+# from the 20 stored repetitions):
 python team_plots/speedup.py --canon-db profiling/canon.db --kernel cg --preset M --preset XL \
     --baseline-run triton-v0 --baseline-name v0 --versions v0,v2,v3,v1 --title "CG, fp32, RTX 5060 Ti" \
     --out figures/cg_speedup
+# from a CSV (only for times that cannot be in canon.db, see "Where the times come from"):
+python team_plots/speedup.py team_plots/examples/minife_versions.csv --baseline-name Numba \
+    --title "minife CG, XL, fp64, RTX 5060 Ti" --out figures/minife_speedup
 ```
 
 ![minife speedup](examples/minife_speedup.png)
@@ -49,7 +62,10 @@ python team_plots/speedup.py --canon-db profiling/canon.db --kernel cg --preset 
 
 ## Roofline
 
-Input CSV (`examples/minife_roofline.csv`): flops and DRAM bytes of ONE call, its median time and the time's 95% CI.
+Input CSV (`examples/minife_roofline.csv`): flops and DRAM bytes of ONE call per point. With `--canon-db` the time
+of every version comes from canon.db (median and 95% CI of the validated `triton-<label>` run); the CSV columns
+`ms,ms_lo,ms_hi` are only used for rows that are not in canon.db, and a row with neither is an error. The `.md`
+table says for every row where its time came from.
 
 ```csv
 label,flops,bytes,ms,ms_lo,ms_hi,executed_flops
@@ -70,13 +86,14 @@ a label (`-` hides it); `dx`,`dy` force a label's offset in points.
 Get flops and bytes from Nsight Compute: the `ncu` command is in `ncu_counts.py`'s docstring. Profile one call, then
 
 ```bash
-python team_plots/ncu_counts.py myrun.csv --label v7 --precision fp64 --ms 785.468   # prints a CSV row
+python team_plots/ncu_counts.py myrun.csv --label v7 --precision fp64   # prints label,flops,bytes
 python team_plots/roofline.py team_plots/examples/minife_roofline.csv --precision fp64 \
+    --canon-db profiling/canon.db --kernel minife --preset XL \
     --title "minife CG, XL, RTX 5060 Ti" --out figures/minife_roofline
 ```
 
-Use the harness median for `--ms` (ncu slows the run down). The bytes are DRAM traffic (after the caches). Write
-in the caption which precision and which time you used.
+`ncu_counts.py` gives no time on purpose: ncu slows the run down, so the time comes from canon.db. The bytes are
+DRAM traffic (after the caches). Write in the caption which precision you used.
 
 > **Warning: Nsight Compute counts EXECUTED flops, not useful ones.** It counts every fp add / mul / FMA that any
 > thread ran: lanes that compute the same value as other lanes (redundant work), padded or masked-off elements that
@@ -113,6 +130,7 @@ optimization (that is the speedup plot's job). Instead of every version:
 
 ```bash
 python team_plots/roofline.py team_plots/examples/minife_roofline.csv --precision fp64 \
+    --canon-db profiling/canon.db --kernel minife --preset XL \
     --only v0,v1b,v2b,v5,v8 --title "minife CG, XL, RTX 5060 Ti" --out figures/minife_roofline_selected
 ```
 

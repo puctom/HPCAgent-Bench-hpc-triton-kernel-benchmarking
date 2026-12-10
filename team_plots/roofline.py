@@ -3,34 +3,38 @@ bandwidth roof and its peak compute roof for the chosen precision.
 
 Input: a CSV with the columns
 
-    label,flops,bytes,ms[,ms_lo,ms_hi][,group][,text,dx,dy]
+    label,flops,bytes[,ms,ms_lo,ms_hi][,group][,text,dx,dy]
 
-per point (one version or one kernel): ``flops`` and DRAM ``bytes`` of ONE call, and its time ``ms``. Get flops and
-bytes from Nsight Compute (``ncu_counts.py`` sums them over all kernels of a call) or count them by hand from the
-algorithm, and take ``ms`` from the harness median. Optional: ``group`` colours the points by group (e.g. the
-kernel) with a legend. Labels are placed automatically (``place_labels``); ``text`` replaces the drawn label ("-"
-draws none) and ``dx,dy`` force its offset in points.
+per point (one version or one kernel): ``flops`` and DRAM ``bytes`` of ONE call. Get them from Nsight Compute
+(``ncu_counts.py`` sums them over all kernels of a call) or count them by hand from the algorithm. Optional:
+``group`` colours the points by group (e.g. the kernel) with a legend. Labels are placed automatically
+(``place_labels``); ``text`` replaces the drawn label ("-" draws none) and ``dx,dy`` force its offset in points.
+
+Times: with ``--canon-db`` (the default way) the time of every row whose label is a version comes from the harness
+CLI's database: the validated run ``triton-<label>`` of ``--kernel`` at ``--preset``, its median and the 95% CI of
+the median from the stored repetitions. A CSV ``ms`` (median of one call) with ``ms_lo,ms_hi`` (its 95% CI,
+stats.median_ci) is used only for rows that are not in canon.db (e.g. a library or another code measured with the
+same protocol); it is an error for a row to have neither. The CI is drawn as a vertical whisker on the performance.
 
     python team_plots/roofline.py team_plots/examples/minife_roofline.csv --gpu rtx5060ti --precision fp64 \
-        --out figures/minife_roofline
-
-ms is the MEDIAN time of one call; ms_lo,ms_hi its 95% CI (stats.median_ci), drawn as a vertical
-whisker on the performance.
+        --canon-db profiling/canon.db --kernel minife --preset XL --out figures/minife_roofline
 
 Writes <out>.pdf, <out>.png and <out>.md (intensity, Gflop/s, GB/s and % of the roof per point).
 """
 
 import argparse
 import csv
+import json
 import math
 import pathlib
+import sqlite3
 import sys
 
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from team_plots import style  # noqa: E402
+from team_plots import stats, style  # noqa: E402
 
 #: Peak numbers per GPU: DRAM bandwidth (byte/s) and peak flop/s per precision. Add your GPU here.
 #: RTX 5060 Ti: 448 GB/s; fp32 = 36 SMs x 128 lanes x 2 flop (FMA) x 2.572 GHz boost; fp64 = fp32 / 64.
@@ -44,11 +48,34 @@ GPUS = {
 }
 
 
-def read_csv(path: str) -> list[dict]:
-    """Rows of the input CSV with numeric flops / bytes / ms / dx / dy."""
+def canon_times(db: str, kernel: str, preset: str) -> dict[str, tuple[float, float, float]]:
+    """{version: (median ms, ci_lo, ci_hi)} of every validated ``triton-<version>`` run of ``kernel`` at ``preset``
+    in the harness's canon.db (a rerun replaces the older row)."""
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    out = {}
+    for run, reps_json in con.execute(
+        "SELECT run, reps_ms FROM canon WHERE kernel=? AND preset=? AND run LIKE 'triton-%' AND validated=1 "
+        "AND reps_ms IS NOT NULL ORDER BY ts_ms",
+        (kernel, preset),
+    ):
+        reps = json.loads(reps_json)
+        out[run.removeprefix("triton-")] = (stats.median(reps), *stats.median_ci(reps))
+    return out
+
+
+def read_csv(path: str, times: dict[str, tuple[float, float, float]] | None = None) -> list[dict]:
+    """Rows of the input CSV with numeric flops / bytes / ms / dx / dy. ``times`` (from :func:`canon_times`)
+    supplies ms / ms_lo / ms_hi of the rows whose label it contains; the others need ``ms`` in the CSV."""
     with open(path, newline="") as f:
         rows = list(csv.DictReader(f))
     for r in rows:
+        if times and r["label"] in times:
+            r["ms"], r["ms_lo"], r["ms_hi"] = times[r["label"]]
+            r["time_from"] = "canon.db"
+        elif r.get("ms"):
+            r["time_from"] = "CSV"
+        else:
+            raise SystemExit(f"row {r['label']!r}: no time (not in canon.db and no ms in the CSV)")
         for k in ("flops", "bytes", "ms"):
             r[k] = float(r[k])
         r["dx"], r["dy"] = float(r.get("dx") or 0), float(r.get("dy") or 0)
@@ -332,14 +359,14 @@ def table(rows: list[dict], gpu: dict, precision: str) -> str:
     lines = [
         f"Roofline: {gpu['name']}, {precision} peak {peak / 1e9:,.0f} Gflop/s, DRAM {bw / 1e9:.0f} GB/s (G = 10^9)",
         "",
-        "| label | group | ms (median) | Gflop | GB | flop/B | Gflop/s | GB/s | % of roof |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| label | group | ms (median) | time from | Gflop | GB | flop/B | Gflop/s | GB/s | % of roof |",
+        "|---|---|---:|---|---:|---:|---:|---:|---:|---:|",
     ]
     for r in rows:
         roof = min(peak, r["ai"] * bw) / 1e9
         gbs = r["bytes"] / (r["ms"] / 1e3) / 1e9
         lines.append(
-            f"| {r['label']} | {r['group']} | {r['ms']:.3f} | {r['flops'] / 1e9:.2f} | "
+            f"| {r['label']} | {r['group']} | {r['ms']:.3f} | {r['time_from']} | {r['flops'] / 1e9:.2f} | "
             f"{r['bytes'] / 1e9:.2f} | {r['ai']:.4f} | {r['gflops']:.2f} | {gbs:.1f} | "
             f"{100 * r['gflops'] / roof:.0f}% |"
         )
@@ -348,7 +375,10 @@ def table(rows: list[dict], gpu: dict, precision: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("csv", help="label,flops,bytes,ms[,ms_lo,ms_hi][,group][,text,dx,dy]")
+    ap.add_argument("csv", help="label,flops,bytes[,ms,ms_lo,ms_hi][,group][,text,dx,dy]")
+    ap.add_argument("--canon-db", help="take the times of the versions from this canon.db (the harness CLI's)")
+    ap.add_argument("--kernel", help="with --canon-db: the kernel")
+    ap.add_argument("--preset", default="XL", help="with --canon-db: the preset (default XL)")
     ap.add_argument("--gpu", choices=tuple(GPUS), default="rtx5060ti")
     ap.add_argument("--precision", choices=("fp32", "fp64"), required=True)
     ap.add_argument("--title", default="")
@@ -357,7 +387,9 @@ def main() -> None:
     ap.add_argument("--only", help="comma-separated labels to draw (the .md table still lists every row)")
     ap.add_argument("--out", required=True, help="output path without extension")
     a = ap.parse_args()
-    rows = read_csv(a.csv)
+    if a.canon_db and not a.kernel:
+        ap.error("--canon-db needs --kernel")
+    rows = read_csv(a.csv, canon_times(a.canon_db, a.kernel, a.preset) if a.canon_db else None)
     gpu = GPUS[a.gpu]
     style.use()
     fractions = tuple(float(f) for f in a.fractions.split(",") if f)
