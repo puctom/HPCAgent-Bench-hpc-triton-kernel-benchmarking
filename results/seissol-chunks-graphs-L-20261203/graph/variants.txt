@@ -1,0 +1,9 @@
+c1024_ordinary
+c1024_eager
+c1024_graph
+c2048_ordinary
+c2048_eager
+c2048_graph
+c2560_ordinary
+c2560_eager
+c2560_graph

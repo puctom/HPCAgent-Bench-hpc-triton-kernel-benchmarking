@@ -1,0 +1,2 @@
+combined: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 2.520 GiB
+host peak RSS 12375168 KiB, elapsed 75.87 s

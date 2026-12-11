@@ -1,0 +1,30 @@
+JobId=23128477 JobName=numba-dense
+   UserId=ekaasik(654733) GroupId=ekaasik-group(536432) MCS_label=N/A
+   Priority=1 Nice=0 Account=normal/public QOS=public
+   JobState=RUNNING Reason=None Dependency=(null)
+   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0
+   RunTime=00:00:15 TimeLimit=04:00:00 TimeMin=N/A
+   SubmitTime=2026-11-30T18:05:51 EligibleTime=2026-11-30T18:05:51
+   AccrueTime=2026-11-30T18:05:51
+   StartTime=2026-11-30T18:08:38 EndTime=2026-11-30T22:08:38 Deadline=N/A
+   PreemptEligibleTime=2026-11-30T18:08:38 PreemptTime=None
+   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-11-30T18:08:38 Scheduler=Backfill
+   Partition=normal.4h AllocNode:Sid=eu-login-25:3420271
+   ReqNodeList=(null) ExcNodeList=(null)
+   NodeList=eu-g9-001-4
+   BatchHost=eu-g9-001-4
+   NumNodes=1 NumCPUs=48 NumTasks=1 CPUs/Task=48 ReqB:S:C:T=0:0:48:1
+   ReqTRES=cpu=48,mem=96G,node=1,billing=416808
+   AllocTRES=cpu=48,mem=96G,node=1,billing=416808
+   Socks/Node=1 NtasksPerN:B:S:C=0:0:1:1 CoreSpec=*
+   MinCPUsNode=48 MinMemoryCPU=2G MinTmpDiskNode=0
+   Features=(null) DelayBoot=00:00:00
+   OverSubscribe=OK Contiguous=0 Licenses=(null) LicensesAlloc=(null) Network=(null)
+   Command=/cluster/home/ekaasik/hpcagent-results/numba-v1.0.5/seissol_batched_gemm/20261130T134443Z/source/experiments/numba_baselines/dense.sbatch
+   WorkDir=/cluster/home/ekaasik
+   StdErr=/cluster/home/ekaasik/hpcagent-results/numba-v1.0.5/dense_ports/20261130T170508Z/run/numba-dense-23128477.out
+   StdIn=/dev/null
+   StdOut=/cluster/home/ekaasik/hpcagent-results/numba-v1.0.5/dense_ports/20261130T170508Z/run/numba-dense-23128477.out
+   TresPerTask=cpu=48
+   
+

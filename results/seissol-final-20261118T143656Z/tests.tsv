@@ -1,0 +1,8 @@
+variant	status
+original	pass
+flux_fma	pass
+flux_unroll4	pass
+fused_fma	pass
+sparse_both	pass
+adaptive	fail
+adaptive_v2	pass

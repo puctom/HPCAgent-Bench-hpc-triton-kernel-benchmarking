@@ -1,0 +1,5 @@
+run,status,validated,samples
+fixedrun-L-r1,ok,1,20
+dynamicrun-L-r1,ok,1,20
+dynamicrun-L-r2,ok,1,20
+fixedrun-L-r2,ok,1,20

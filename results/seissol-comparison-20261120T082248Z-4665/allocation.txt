@@ -1,0 +1,27 @@
+JobId=4665 JobName=seissol-sml-compare
+   UserId=ekaasik(654733) GroupId=ekaasik-group(536432) MCS_label=N/A
+   Priority=1213 Nice=0 Account=dphpc QOS=ekaasik-dphpc
+   JobState=RUNNING Reason=None Dependency=(null)
+   Requeue=1 Restarts=0 BatchFlag=0 Reboot=0 ExitCode=0:0
+   RunTime=00:28:17 TimeLimit=01:00:00 TimeMin=N/A
+   SubmitTime=2026-11-20T09:22:47 EligibleTime=2026-11-20T09:22:47
+   AccrueTime=Unknown
+   StartTime=2026-11-20T09:22:47 EndTime=2026-11-20T10:22:47 Deadline=N/A
+   PreemptEligibleTime=2026-11-20T09:22:47 PreemptTime=None
+   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-11-20T09:22:47 Scheduler=Main
+   Partition=jobs AllocNode:Sid=student-cluster1.inf.ethz.ch:1085109
+   ReqNodeList=(null) ExcNodeList=(null)
+   NodeList=studgpu-node01
+   BatchHost=studgpu-node01
+   NumNodes=1 NumCPUs=3 NumTasks=1 CPUs/Task=3 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=3,mem=24G,node=1,billing=1,gres/gpu=1,gres/gpu:5060ti=1
+   AllocTRES=cpu=3,mem=24G,node=1,billing=1,gres/gpu=1,gres/gpu:5060ti=1
+   Socks/Node=* NtasksPerN:B:S:C=0:0:*:* CoreSpec=*
+   MinCPUsNode=3 MinMemoryNode=24G MinTmpDiskNode=0
+   Features=(null) DelayBoot=00:00:00
+   OverSubscribe=YES Exclusive=NO Contiguous=0 Licenses=(null) LicensesAlloc=(null) Network=(null)
+   Command=bash
+   SubmitLine=srun --gpus=5060ti:1 -A dphpc --cpus-per-task=3 --mem=48G --time=01:00:00 --job-name=seissol-sml-compare bash experiments/seissol_tensor_contraction/run.sh
+   WorkDir=/home/ekaasik/HPCAgent-Bench-hpc-triton-kernel-benchmarking
+   TresPerJob=gres/gpu:5060ti:1
+

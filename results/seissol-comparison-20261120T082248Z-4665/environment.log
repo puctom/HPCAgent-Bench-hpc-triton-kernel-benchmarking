@@ -1,0 +1,4 @@
+2026-11-20T08:22:53+00:00
+studgpu-node01.inf.ethz.ch
+name, uuid, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5060 Ti, GPU-424afe07-7fe0-fb51-c3a8-bcf8f37453a6, 615.71.09, 16311 MiB

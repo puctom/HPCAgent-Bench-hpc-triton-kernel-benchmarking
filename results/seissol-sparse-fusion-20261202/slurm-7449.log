@@ -1,0 +1,5 @@
+name, uuid, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5060 Ti, GPU-12ff0bba-b0fd-00d4-224a-921807ea0134, 615.71.09, 16311 MiB
+studgpu-node01.inf.ethz.ch
+pid 677039's current affinity list: 23-25
+2.14.1+cu132 3.8.0 2.5.3

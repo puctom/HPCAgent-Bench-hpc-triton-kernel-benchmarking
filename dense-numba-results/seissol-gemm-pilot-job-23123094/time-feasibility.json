@@ -1,0 +1,5 @@
+{
+  "estimated_seconds": 2844.504401125596,
+  "remaining_seconds": 14337,
+  "assumption": "max(S calls) * XL/S batch ratio * 48 calls * 2 safety factor + 600s; estimate only"
+}

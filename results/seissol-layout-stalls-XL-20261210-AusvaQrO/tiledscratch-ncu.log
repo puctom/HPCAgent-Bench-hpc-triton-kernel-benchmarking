@@ -1,0 +1,164 @@
+==WARNING== Note: Running with uncontrolled GPU caches. Profiling results may be inconsistent.
+==WARNING== Note: Running with unmodified GPU clocks. If not controlled otherwise, profiling results may be inconsistent.
+==PROF== Connected to process 1616893 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1616893
+==PROF== Connected to process 1616851 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 1
+==PROF== Profiling "_flux": Application replay pass 1
+==PROF== Profiling "_stiffness": Application replay pass 1
+==PROF== Profiling "_flux": Application replay pass 1
+==PROF== Disconnected from process 1616851
+==PROF== Connected to process 1616978 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1616978
+==PROF== Connected to process 1616972 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 2
+==PROF== Profiling "_flux": Application replay pass 2
+==PROF== Profiling "_stiffness": Application replay pass 2
+==PROF== Profiling "_flux": Application replay pass 2
+==PROF== Disconnected from process 1616972
+==PROF== Connected to process 1617082 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617082
+==PROF== Connected to process 1617061 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 3
+==PROF== Profiling "_flux": Application replay pass 3
+==PROF== Profiling "_stiffness": Application replay pass 3
+==PROF== Profiling "_flux": Application replay pass 3
+==PROF== Disconnected from process 1617061
+==PROF== Connected to process 1617166 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617166
+==PROF== Connected to process 1617144 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 4
+==PROF== Profiling "_flux": Application replay pass 4
+==PROF== Profiling "_stiffness": Application replay pass 4
+==PROF== Profiling "_flux": Application replay pass 4
+==PROF== Disconnected from process 1617144
+==PROF== Connected to process 1617265 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617265
+==PROF== Connected to process 1617260 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 5
+==PROF== Profiling "_flux": Application replay pass 5
+==PROF== Profiling "_stiffness": Application replay pass 5
+==PROF== Profiling "_flux": Application replay pass 5
+==PROF== Disconnected from process 1617260
+==PROF== Connected to process 1617306 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617306
+==PROF== Connected to process 1617301 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 6
+==PROF== Profiling "_flux": Application replay pass 6
+==PROF== Profiling "_stiffness": Application replay pass 6
+==PROF== Profiling "_flux": Application replay pass 6
+==PROF== Disconnected from process 1617301
+==PROF== Connected to process 1617341 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617341
+==PROF== Connected to process 1617336 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 7
+==PROF== Profiling "_flux": Application replay pass 7
+==PROF== Profiling "_stiffness": Application replay pass 7
+==PROF== Profiling "_flux": Application replay pass 7
+==PROF== Disconnected from process 1617336
+==PROF== Connected to process 1617376 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617376
+==PROF== Connected to process 1617370 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 8
+==PROF== Profiling "_flux": Application replay pass 8
+==PROF== Profiling "_stiffness": Application replay pass 8
+==PROF== Profiling "_flux": Application replay pass 8
+==PROF== Disconnected from process 1617370
+==PROF== Connected to process 1617412 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617412
+==PROF== Connected to process 1617407 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 9
+==PROF== Profiling "_flux": Application replay pass 9
+==PROF== Profiling "_stiffness": Application replay pass 9
+==PROF== Profiling "_flux": Application replay pass 9
+==PROF== Disconnected from process 1617407
+==PROF== Connected to process 1617447 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617447
+==PROF== Connected to process 1617442 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 10
+==PROF== Profiling "_flux": Application replay pass 10
+==PROF== Profiling "_stiffness": Application replay pass 10
+==PROF== Profiling "_flux": Application replay pass 10
+==PROF== Disconnected from process 1617442
+==PROF== Connected to process 1617637 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617637
+==PROF== Connected to process 1617624 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 11
+==PROF== Profiling "_flux": Application replay pass 11
+==PROF== Profiling "_stiffness": Application replay pass 11
+==PROF== Profiling "_flux": Application replay pass 11
+==PROF== Disconnected from process 1617624
+==PROF== Connected to process 1617742 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617742
+==PROF== Connected to process 1617725 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 12
+==PROF== Profiling "_flux": Application replay pass 12
+==PROF== Profiling "_stiffness": Application replay pass 12
+==PROF== Profiling "_flux": Application replay pass 12
+==PROF== Disconnected from process 1617725
+==PROF== Connected to process 1617816 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617816
+==PROF== Connected to process 1617810 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 13
+==PROF== Profiling "_flux": Application replay pass 13
+==PROF== Profiling "_stiffness": Application replay pass 13
+==PROF== Profiling "_flux": Application replay pass 13
+==PROF== Disconnected from process 1617810
+==PROF== Connected to process 1617923 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1617923
+==PROF== Connected to process 1617876 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 14
+==PROF== Profiling "_flux": Application replay pass 14
+==PROF== Profiling "_stiffness": Application replay pass 14
+==PROF== Profiling "_flux": Application replay pass 14
+==PROF== Disconnected from process 1617876
+==PROF== Connected to process 1618044 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1618044
+==PROF== Connected to process 1618036 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 15
+==PROF== Profiling "_flux": Application replay pass 15
+==PROF== Profiling "_stiffness": Application replay pass 15
+==PROF== Profiling "_flux": Application replay pass 15
+==PROF== Disconnected from process 1618036
+==PROF== Connected to process 1618120 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1618120
+==PROF== Connected to process 1618113 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 16
+==PROF== Profiling "_flux": Application replay pass 16
+==PROF== Profiling "_stiffness": Application replay pass 16
+==PROF== Profiling "_flux": Application replay pass 16
+==PROF== Disconnected from process 1618113
+==PROF== Connected to process 1618294 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1618294
+==PROF== Connected to process 1618289 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 17
+==PROF== Profiling "_flux": Application replay pass 17
+==PROF== Profiling "_stiffness": Application replay pass 17
+==PROF== Profiling "_flux": Application replay pass 17
+==PROF== Disconnected from process 1618289
+==PROF== Connected to process 1618409 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1618409
+==PROF== Connected to process 1618404 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 18
+==PROF== Profiling "_flux": Application replay pass 18
+==PROF== Profiling "_stiffness": Application replay pass 18
+==PROF== Profiling "_flux": Application replay pass 18
+==PROF== Disconnected from process 1618404
+==PROF== Connected to process 1618461 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1618461
+==PROF== Connected to process 1618450 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 19
+==PROF== Profiling "_flux": Application replay pass 19
+==PROF== Profiling "_stiffness": Application replay pass 19
+==PROF== Profiling "_flux": Application replay pass 19
+==PROF== Disconnected from process 1618450
+==PROF== Connected to process 1618661 (/usr/bin/nvidia-smi)
+==PROF== Disconnected from process 1618661
+==PROF== Connected to process 1618653 (/usr/bin/python3.12)
+==PROF== Profiling "_stiffness": Application replay pass 20
+==PROF== Profiling "_flux": Application replay pass 20
+==PROF== Profiling "_stiffness": Application replay pass 20
+==PROF== Profiling "_flux": Application replay pass 20
+==PROF== Disconnected from process 1618653
+==PROF== Creating report from application replay data: 0%...................100%
+==PROF== Report: /home/ekaasik/HPCAgent-Bench-hpc-triton-kernel-benchmarking/results/seissol-layout-stalls-XL-20261210-AusvaQrO/tiledscratch.ncu-repz

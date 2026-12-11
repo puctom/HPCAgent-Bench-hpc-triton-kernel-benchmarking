@@ -1,0 +1,2 @@
+{"initial_allocation_upload_ms": 771.7910148203373, "first_eager_call_including_jit_or_cache_ms": 1595.395260490477, "first_bound_call_ms": 32.689337618649006, "all_input_refresh_ms": 415.96031561493874, "mode": "ordinary"}
+{"initial_allocation_upload_ms": 428.69856860488653, "first_eager_call_including_jit_or_cache_ms": 33.75734016299248, "first_bound_call_ms": 32.98942744731903, "all_input_refresh_ms": 417.79415775090456, "mode": "ordinary"}

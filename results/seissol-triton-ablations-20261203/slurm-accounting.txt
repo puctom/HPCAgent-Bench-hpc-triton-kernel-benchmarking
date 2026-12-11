@@ -1,0 +1,4 @@
+JobID|State|Elapsed|ExitCode|MaxRSS|ReqMem|NodeList
+7724|COMPLETED|00:15:37|0:0||24G|studgpu-node09
+7724.batch|COMPLETED|00:15:37|0:0|14070004K||studgpu-node09
+7724.extern|COMPLETED|00:15:37|0:0|||studgpu-node09

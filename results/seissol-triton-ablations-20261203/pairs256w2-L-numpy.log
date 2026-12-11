@@ -1,0 +1,2 @@
+pairs256w2: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 0.539 GiB
+host peak RSS 3915636 KiB, elapsed 21.31 s

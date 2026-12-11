@@ -1,0 +1,2 @@
+sparseflux: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 2.520 GiB
+host peak RSS 12272712 KiB, elapsed 64.51 s

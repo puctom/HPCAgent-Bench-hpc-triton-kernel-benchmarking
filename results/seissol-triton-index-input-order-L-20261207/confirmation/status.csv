@@ -1,0 +1,7 @@
+run,status,validated,samples
+control-L-r1,ok,1,20
+columnruns-L-r1,ok,1,20
+grouped-L-r1,ok,1,20
+grouped-L-r2,ok,1,20
+columnruns-L-r2,ok,1,20
+control-L-r2,ok,1,20

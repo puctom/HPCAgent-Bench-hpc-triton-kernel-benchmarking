@@ -1,0 +1,8 @@
+name, uuid, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5060 Ti, GPU-81c76c32-1b0c-fe70-81ee-af20c0c58593, 615.71.09, 16311 MiB
+studgpu-node01.inf.ethz.ch
+pid 804198's current affinity list: 3-5
+2.14.1+cu132 3.8.0 2.5.3
+NVIDIA (R) Nsight Compute Command Line Profiler
+Copyright (c) 2018-2026 NVIDIA Corporation
+Version 2026.3.0.0 (build 38525999) (public-release)

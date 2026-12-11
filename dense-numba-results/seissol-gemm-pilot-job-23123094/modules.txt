@@ -1,0 +1,6 @@
+
+Currently Loaded Modules:
+  1) stack/2024-06   2) gcc/12.2.0   3) openblas/0.3.24   4) python/3.12.8
+
+ 
+

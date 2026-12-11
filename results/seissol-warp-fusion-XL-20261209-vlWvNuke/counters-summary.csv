@@ -1,0 +1,8 @@
+variant,stage,launches,read_bytes,write_bytes,load_requests,load_sectors,store_sectors,ffma,fmul,tensor,registers,local_load_sectors,local_store_sectors
+columnruns,_pack,1,12032,10496,,4032,1188,0,,0,38,0,0
+columnruns,_pack_flux,1,4864,768,,43,65,0,,0,27,0,0
+columnruns,_stiffness,173,904822528,3900724736,,1795887679,125448876,15611760640,,0,44,0,0
+columnruns,_flux,173,1382188288,1393726208,,1130781816,41816250,0,,0,48,0,0
+fused,_pack,1,10496,24576,,4032,1176,0,,0,38,0,0
+fused,_pack_flux,1,4864,5632,,43,65,0,,0,27,0,0
+fused,_volume,1,2244775424,1336949760,,2756627500,74340000,18502400000,,0,40,0,0

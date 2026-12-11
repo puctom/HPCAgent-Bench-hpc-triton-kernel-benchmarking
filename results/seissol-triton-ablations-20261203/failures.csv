@@ -1,0 +1,4 @@
+name,preset,stage
+pairs128w2,L,Nsight Compute
+four,L,Nsight Compute
+sparseflux,L,Nsight Compute

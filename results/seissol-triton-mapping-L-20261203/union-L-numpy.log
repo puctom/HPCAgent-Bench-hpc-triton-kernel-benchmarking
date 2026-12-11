@@ -1,0 +1,2 @@
+union: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 0.539 GiB
+host peak RSS 4002140 KiB, elapsed 24.57 s

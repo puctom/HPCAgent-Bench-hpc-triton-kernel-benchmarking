@@ -1,0 +1,14 @@
+{
+  "stamp": "20261130T170508Z",
+  "euler": "/cluster/home/ekaasik/hpcagent-results/numba-v1.0.5/dense_ports/20261130T170508Z",
+  "local": "/home/ekaasik/HPCAgent-Bench-hpc-triton-kernel-benchmarking/experiments/numba_baselines/artifacts/dense-20261130T170508Z",
+  "source": "/cluster/home/ekaasik/hpcagent-results/numba-v1.0.5/seissol_batched_gemm/20261130T134443Z/source",
+  "retry_of": {
+    "job_id": "23127150",
+    "euler": "/cluster/home/ekaasik/hpcagent-results/numba-v1.0.5/dense_ports/20261130T165022Z"
+  },
+  "launch_sha256": "82437a8f977e858ca2bbc5e35ae3df96ce206b2f7738713c7373172d3050d441",
+  "job_id": "23128477",
+  "status": "COMPLETED; 8 kernels x 2 verified XL series; 320 raw calls; copied and databases checked locally",
+  "completed_artifacts": "/home/ekaasik/HPCAgent-Bench-hpc-triton-kernel-benchmarking/experiments/numba_baselines/artifacts/dense-20261130T170508Z/completed-job-23128477"
+}

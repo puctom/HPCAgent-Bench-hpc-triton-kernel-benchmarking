@@ -1,0 +1,7 @@
+Capture range started in the application.
+Capture range ended in the application.
+Generating '/tmp/nsys-ekaasik/nsys-report-8582.qdstrm'
+[1/1] [0%                          ] winner-trace-r1.nsys-repProcessing events...
+[1/1] [0%                          ] winner-trace-r1.nsys-rep[1/1] [1%                          ] winner-trace-r1.nsys-rep[1/1] [2%                          ] winner-trace-r1.nsys-rep[1/1] [5%                          ] winner-trace-r1.nsys-rep[1/1] [11%                         ] winner-trace-r1.nsys-rep[1/1] [==19%                       ] winner-trace-r1.nsys-rep[1/1] [==20%                       ] winner-trace-r1.nsys-rep[1/1] [=============60%            ] winner-trace-r1.nsys-rep[1/1] [=================72%        ] winner-trace-r1.nsys-rep[1/1] [=======================96%  ] winner-trace-r1.nsys-rep[1/1] [========================98% ] winner-trace-r1.nsys-rep[1/1] [========================100%] winner-trace-r1.nsys-rep[1/1] [========================100%] winner-trace-r1.nsys-rep
+Generated:
+	/home/ekaasik/HPCAgent-Bench-hpc-triton-kernel-benchmarking/results/seissol-graph-profile-L-20261203/winner-trace-r1.nsys-rep

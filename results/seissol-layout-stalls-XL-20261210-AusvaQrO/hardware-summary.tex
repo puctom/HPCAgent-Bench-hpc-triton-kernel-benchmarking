@@ -1,0 +1,35 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=17mm]{geometry}
+\usepackage{graphicx,color}
+\renewcommand{\familydefault}{\sfdefault}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\definecolor{ink}{rgb}{0.094,0.176,0.251}
+\definecolor{teal}{rgb}{0,0.447,0.514}
+\newcommand{\topic}[1]{\par\smallskip{\large\bfseries\color{teal}#1}\par}
+\begin{document}
+{\LARGE\bfseries\color{ink} How SeisSol uses the RTX 5060 Ti}\par
+For 442,500 order-seven cells, SeisSol updates nine physical quantities on 84 basis functions per cell.
+Each of three directions applies a shared $84\times84$ stiffness matrix and a $9\times9$ flux matrix.
+Just 18.5\% of stiffness entries and 24 of 81 flux entries per direction are live. The measured update uses FP32 inputs, arithmetic and output.
+
+\topic{Mapping the contraction}
+The dense Triton port gives each program 256 output positions and loops over every contraction index.
+Two kernels exchange a 3.74\,GiB temporary. The sparse port packs the live coefficients, shares input loads across four stiffness rows and reuses 22.15\,MiB of scratch across 173 cell chunks. Flux then adds to the existing output. Triton generated scalar multiplies and adds for the dense port and native FP32 fused multiply-adds for sparse stiffness. Both recorded zero tensor-pipeline instructions.
+
+\begin{center}
+\includegraphics[width=0.91\textwidth]{roofline.pdf}
+\end{center}
+\vspace{-7pt}
+\topic{What kept the arithmetic units waiting?}
+Dense stiffness consumed 93\% of kernel time at 8.4\% of sustained peak DRAM throughput. About 97\% of its sampled long-scoreboard stalls landed on one multiply that needed two loaded operands. Dense flux reached 92.7\% of peak DRAM throughput. In the optimized version two sampled full chunks reached 50.6\% in stiffness and 61.2\% in flux. Across the whole update, skipping zeros and sharing loads cut executed work from 187.0 to 37.25 GFLOP and runtime from 233.23 to 33.15\,ms ($7.04\times$).
+
+Changing only the scratch layout cut stiffness store sectors by 49\% and raised flux load sectors by 12\%. Whole-update DRAM bytes changed by less than 0.5\%. The end-to-end timing changed sign between rounds. Better coalescing for the producer imposed a cost on its consumer.
+
+\topic{When do tensor cores pay off?}
+Joining cells into columns turns stiffness into $(84\times84)(84\times9B)$ for $B$ cells. A separate compensated TF32 tiled implementation emitted native tensor instructions and passed validation. Its block-sparse variant took 36--40\% longer than its matched scalar control at XL. Partially filled tiles execute zeros, and emulating higher input precision takes extra products. Triton selected instructions for the supplied tiles. The programmer chose the sparse traversal, intermediate layout, dot precision and compensation.
+
+\smallskip\hrule\smallskip
+{\footnotesize RTX 5060 Ti, 36 streaming multiprocessors, 16\,GB GDDR7, 32\,MiB L2. Both roofline points were measured on one card. Sparse stage diagnostics used a second card of the same model. The 23.7\,TFLOP/s ceiling assumes 4,608 lanes, two FLOPs per FMA and a 2.57\,GHz reference boost.}
+\end{document}

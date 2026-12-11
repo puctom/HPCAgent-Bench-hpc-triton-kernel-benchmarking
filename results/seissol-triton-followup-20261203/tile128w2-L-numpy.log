@@ -1,0 +1,2 @@
+tile128w2: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 0.539 GiB
+host peak RSS 3914332 KiB, elapsed 19.79 s

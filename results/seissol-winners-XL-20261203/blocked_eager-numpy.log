@@ -1,0 +1,2 @@
+blocked_eager: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 2.529 GiB
+host peak RSS 12197812 KiB, elapsed 73.38 s

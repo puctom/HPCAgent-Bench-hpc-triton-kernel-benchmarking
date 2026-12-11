@@ -1,0 +1,3 @@
+10574|COMPLETED|00:07:44|0:0|24G||studgpu-node01
+10574.batch|COMPLETED|00:07:44|0:0||14078920K|studgpu-node01
+10574.extern|COMPLETED|00:07:44|0:0|||studgpu-node01

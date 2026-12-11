@@ -1,0 +1,2 @@
+blockgemm: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 2.520 GiB
+host peak RSS 12253912 KiB, elapsed 59.56 s

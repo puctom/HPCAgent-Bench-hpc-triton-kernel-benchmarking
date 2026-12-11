@@ -1,0 +1,253 @@
+Device NVIDIA GeForce RTX 5060 Ti (GB206)
+--------------------------------------------------------------------------- --------------- --------------- ----------------------------------------------------------------------
+Metric Name                                                                 Metric Type     Metric Unit     Metric Description                                                    
+--------------------------------------------------------------------------- --------------- --------------- ----------------------------------------------------------------------
+smsp__inst_executed.avg                                                     Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg across all unit instances)                                        
+smsp__inst_executed.avg.peak_sustained                                      Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg peak sustained rate across all unit instances)                    
+smsp__inst_executed.avg.peak_sustained_active                               Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg peak sustained rate achieved during unit active cycles across     
+                                                                                                            all unit instances)                                                   
+smsp__inst_executed.avg.peak_sustained_active.per_second                    Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg peak sustained rate achieved during unit active cycles per        
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed.avg.peak_sustained_elapsed                              Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg peak sustained rate achieved during elapsed cycles across all     
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.avg.peak_sustained_elapsed.per_second                   Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg peak sustained rate achieved during elapsed cycles per second     
+                                                                                                            across all unit instances)                                            
+smsp__inst_executed.avg.per_cycle_active                                    Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg of the number of operations per unit active cycle across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.avg.per_cycle_elapsed                                   Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg of the number of operations per elapsed cycle across all unit     
+                                                                                                            instances)                                                            
+smsp__inst_executed.avg.per_second                                          Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg of the number of operations per second across all unit instances) 
+smsp__inst_executed.avg.pct_of_peak_sustained_active                        Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg percent of the peak sustained rate achieved during unit active    
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed.avg.pct_of_peak_sustained_elapsed                       Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            avg percent of the peak sustained rate achieved during elapsed        
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed.max                                                     Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            max across all unit instances)                                        
+smsp__inst_executed.max.peak_sustained                                      Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            max peak sustained rate across all unit instances)                    
+smsp__inst_executed.max.peak_sustained_active                               Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            max peak sustained rate achieved during unit active cycles across     
+                                                                                                            all unit instances)                                                   
+smsp__inst_executed.max.peak_sustained_active.per_second                    Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            max peak sustained rate achieved during unit active cycles per        
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed.max.peak_sustained_elapsed                              Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            max peak sustained rate achieved during elapsed cycles across all     
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.max.peak_sustained_elapsed.per_second                   Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            max peak sustained rate achieved during elapsed cycles per second     
+                                                                                                            across all unit instances)                                            
+smsp__inst_executed.max.per_cycle_active                                    Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            max of the number of operations per unit active cycle across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.max.per_cycle_elapsed                                   Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            max of the number of operations per elapsed cycle across all unit     
+                                                                                                            instances)                                                            
+smsp__inst_executed.max.per_second                                          Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            max of the number of operations per second across all unit instances) 
+smsp__inst_executed.max.pct_of_peak_sustained_active                        Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            max percent of the peak sustained rate achieved during unit active    
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed.max.pct_of_peak_sustained_elapsed                       Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            max percent of the peak sustained rate achieved during elapsed        
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed.min                                                     Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            min across all unit instances)                                        
+smsp__inst_executed.min.peak_sustained                                      Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            min peak sustained rate across all unit instances)                    
+smsp__inst_executed.min.peak_sustained_active                               Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            min peak sustained rate achieved during unit active cycles across     
+                                                                                                            all unit instances)                                                   
+smsp__inst_executed.min.peak_sustained_active.per_second                    Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            min peak sustained rate achieved during unit active cycles per        
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed.min.peak_sustained_elapsed                              Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            min peak sustained rate achieved during elapsed cycles across all     
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.min.peak_sustained_elapsed.per_second                   Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            min peak sustained rate achieved during elapsed cycles per second     
+                                                                                                            across all unit instances)                                            
+smsp__inst_executed.min.per_cycle_active                                    Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            min of the number of operations per unit active cycle across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.min.per_cycle_elapsed                                   Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            min of the number of operations per elapsed cycle across all unit     
+                                                                                                            instances)                                                            
+smsp__inst_executed.min.per_second                                          Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            min of the number of operations per second across all unit instances) 
+smsp__inst_executed.min.pct_of_peak_sustained_active                        Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            min percent of the peak sustained rate achieved during unit active    
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed.min.pct_of_peak_sustained_elapsed                       Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            min percent of the peak sustained rate achieved during elapsed        
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed.sum                                                     Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum across all unit instances)                                        
+smsp__inst_executed.sum.peak_sustained                                      Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum peak sustained rate across all unit instances)                    
+smsp__inst_executed.sum.peak_sustained_active                               Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum peak sustained rate achieved during unit active cycles across     
+                                                                                                            all unit instances)                                                   
+smsp__inst_executed.sum.peak_sustained_active.per_second                    Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum peak sustained rate achieved during unit active cycles per        
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed.sum.peak_sustained_elapsed                              Counter         inst            # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum peak sustained rate achieved during elapsed cycles across all     
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.sum.peak_sustained_elapsed.per_second                   Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum peak sustained rate achieved during elapsed cycles per second     
+                                                                                                            across all unit instances)                                            
+smsp__inst_executed.sum.per_cycle_active                                    Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum of the number of operations per unit active cycle across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed.sum.per_cycle_elapsed                                   Counter         inst/cycle      # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum of the number of operations per elapsed cycle across all unit     
+                                                                                                            instances)                                                            
+smsp__inst_executed.sum.per_second                                          Counter         inst/s          # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum of the number of operations per second across all unit instances) 
+smsp__inst_executed.sum.pct_of_peak_sustained_active                        Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum percent of the peak sustained rate achieved during unit active    
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed.sum.pct_of_peak_sustained_elapsed                       Counter         %               # of warp instructions executed (This counter metric represents the   
+                                                                                                            sum percent of the peak sustained rate achieved during elapsed        
+                                                                                                            cycles across all unit instances)                                     
+smsp__inst_executed_op_branch.avg                                           Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg across all unit instances)          
+smsp__inst_executed_op_branch.avg.peak_sustained                            Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg peak sustained rate across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed_op_branch.avg.peak_sustained_active                     Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg peak sustained rate achieved        
+                                                                                                            during unit active cycles across all unit instances)                  
+smsp__inst_executed_op_branch.avg.peak_sustained_active.per_second          Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg peak sustained rate achieved        
+                                                                                                            during unit active cycles per second across all unit instances)       
+smsp__inst_executed_op_branch.avg.peak_sustained_elapsed                    Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg peak sustained rate achieved        
+                                                                                                            during elapsed cycles across all unit instances)                      
+smsp__inst_executed_op_branch.avg.peak_sustained_elapsed.per_second         Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg peak sustained rate achieved        
+                                                                                                            during elapsed cycles per second across all unit instances)           
+smsp__inst_executed_op_branch.avg.per_cycle_active                          Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg of the number of operations per     
+                                                                                                            unit active cycle across all unit instances)                          
+smsp__inst_executed_op_branch.avg.per_cycle_elapsed                         Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg of the number of operations per     
+                                                                                                            elapsed cycle across all unit instances)                              
+smsp__inst_executed_op_branch.avg.per_second                                Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg of the number of operations per     
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed_op_branch.avg.pct_of_peak_sustained_active              Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg percent of the peak sustained rate  
+                                                                                                            achieved during unit active cycles across all unit instances)         
+smsp__inst_executed_op_branch.avg.pct_of_peak_sustained_elapsed             Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the avg percent of the peak sustained rate  
+                                                                                                            achieved during elapsed cycles across all unit instances)             
+smsp__inst_executed_op_branch.max                                           Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max across all unit instances)          
+smsp__inst_executed_op_branch.max.peak_sustained                            Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max peak sustained rate across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed_op_branch.max.peak_sustained_active                     Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max peak sustained rate achieved        
+                                                                                                            during unit active cycles across all unit instances)                  
+smsp__inst_executed_op_branch.max.peak_sustained_active.per_second          Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max peak sustained rate achieved        
+                                                                                                            during unit active cycles per second across all unit instances)       
+smsp__inst_executed_op_branch.max.peak_sustained_elapsed                    Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max peak sustained rate achieved        
+                                                                                                            during elapsed cycles across all unit instances)                      
+smsp__inst_executed_op_branch.max.peak_sustained_elapsed.per_second         Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max peak sustained rate achieved        
+                                                                                                            during elapsed cycles per second across all unit instances)           
+smsp__inst_executed_op_branch.max.per_cycle_active                          Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max of the number of operations per     
+                                                                                                            unit active cycle across all unit instances)                          
+smsp__inst_executed_op_branch.max.per_cycle_elapsed                         Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max of the number of operations per     
+                                                                                                            elapsed cycle across all unit instances)                              
+smsp__inst_executed_op_branch.max.per_second                                Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max of the number of operations per     
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed_op_branch.max.pct_of_peak_sustained_active              Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max percent of the peak sustained rate  
+                                                                                                            achieved during unit active cycles across all unit instances)         
+smsp__inst_executed_op_branch.max.pct_of_peak_sustained_elapsed             Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the max percent of the peak sustained rate  
+                                                                                                            achieved during elapsed cycles across all unit instances)             
+smsp__inst_executed_op_branch.min                                           Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min across all unit instances)          
+smsp__inst_executed_op_branch.min.peak_sustained                            Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min peak sustained rate across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed_op_branch.min.peak_sustained_active                     Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min peak sustained rate achieved        
+                                                                                                            during unit active cycles across all unit instances)                  
+smsp__inst_executed_op_branch.min.peak_sustained_active.per_second          Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min peak sustained rate achieved        
+                                                                                                            during unit active cycles per second across all unit instances)       
+smsp__inst_executed_op_branch.min.peak_sustained_elapsed                    Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min peak sustained rate achieved        
+                                                                                                            during elapsed cycles across all unit instances)                      
+smsp__inst_executed_op_branch.min.peak_sustained_elapsed.per_second         Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min peak sustained rate achieved        
+                                                                                                            during elapsed cycles per second across all unit instances)           
+smsp__inst_executed_op_branch.min.per_cycle_active                          Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min of the number of operations per     
+                                                                                                            unit active cycle across all unit instances)                          
+smsp__inst_executed_op_branch.min.per_cycle_elapsed                         Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min of the number of operations per     
+                                                                                                            elapsed cycle across all unit instances)                              
+smsp__inst_executed_op_branch.min.per_second                                Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min of the number of operations per     
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed_op_branch.min.pct_of_peak_sustained_active              Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min percent of the peak sustained rate  
+                                                                                                            achieved during unit active cycles across all unit instances)         
+smsp__inst_executed_op_branch.min.pct_of_peak_sustained_elapsed             Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the min percent of the peak sustained rate  
+                                                                                                            achieved during elapsed cycles across all unit instances)             
+smsp__inst_executed_op_branch.sum                                           Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum across all unit instances)          
+smsp__inst_executed_op_branch.sum.peak_sustained                            Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum peak sustained rate across all      
+                                                                                                            unit instances)                                                       
+smsp__inst_executed_op_branch.sum.peak_sustained_active                     Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum peak sustained rate achieved        
+                                                                                                            during unit active cycles across all unit instances)                  
+smsp__inst_executed_op_branch.sum.peak_sustained_active.per_second          Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum peak sustained rate achieved        
+                                                                                                            during unit active cycles per second across all unit instances)       
+smsp__inst_executed_op_branch.sum.peak_sustained_elapsed                    Counter         inst            # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum peak sustained rate achieved        
+                                                                                                            during elapsed cycles across all unit instances)                      
+smsp__inst_executed_op_branch.sum.peak_sustained_elapsed.per_second         Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum peak sustained rate achieved        
+                                                                                                            during elapsed cycles per second across all unit instances)           
+smsp__inst_executed_op_branch.sum.per_cycle_active                          Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum of the number of operations per     
+                                                                                                            unit active cycle across all unit instances)                          
+smsp__inst_executed_op_branch.sum.per_cycle_elapsed                         Counter         inst/cycle      # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum of the number of operations per     
+                                                                                                            elapsed cycle across all unit instances)                              
+smsp__inst_executed_op_branch.sum.per_second                                Counter         inst/s          # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum of the number of operations per     
+                                                                                                            second across all unit instances)                                     
+smsp__inst_executed_op_branch.sum.pct_of_peak_sustained_active              Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum percent of the peak sustained rate  
+                                                                                                            achieved during unit active cycles across all unit instances)         
+smsp__inst_executed_op_branch.sum.pct_of_peak_sustained_elapsed             Counter         %               # of warp instructions executed: by cbu pipe except BMOV, BSSY (This  
+                                                                                                            counter metric represents the sum percent of the peak sustained rate  
+                                                                                                            achieved during elapsed cycles across all unit instances)             
+

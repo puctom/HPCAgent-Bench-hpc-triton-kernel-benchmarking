@@ -1,0 +1,241 @@
+Device NVIDIA GeForce RTX 5060 Ti (GB206)
+--------------------------------------------------------------------------- --------------- --------------- ----------------------------------------------------------------------
+Metric Name                                                                 Metric Type     Metric Unit     Metric Description                                                    
+--------------------------------------------------------------------------- --------------- --------------- ----------------------------------------------------------------------
+lts__t_sectors_lookup_hit.avg                                               Counter         sector          # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.avg.peak_sustained                                Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_hit.avg.peak_sustained_active                         Counter         sector          # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_hit.avg.peak_sustained_active.per_second              Counter         sector/s        # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.avg.peak_sustained_elapsed                        Counter         sector          # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.avg.peak_sustained_elapsed.per_second             Counter         sector/s        # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_hit.avg.per_cycle_active                              Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the avg of  
+                                                                                                            the number of operations per unit active cycle across all unit        
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.avg.per_cycle_elapsed                             Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the avg of  
+                                                                                                            the number of operations per elapsed cycle across all unit instances) 
+lts__t_sectors_lookup_hit.avg.per_second                                    Counter         sector/s        # of LTS sectors that hit (This counter metric represents the avg of  
+                                                                                                            the number of operations per second across all unit instances)        
+lts__t_sectors_lookup_hit.avg.pct_of_peak_sustained_active                  Counter         %               # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_hit.avg.pct_of_peak_sustained_elapsed                 Counter         %               # of LTS sectors that hit (This counter metric represents the avg     
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.max                                               Counter         sector          # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.max.peak_sustained                                Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_hit.max.peak_sustained_active                         Counter         sector          # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_hit.max.peak_sustained_active.per_second              Counter         sector/s        # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.max.peak_sustained_elapsed                        Counter         sector          # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.max.peak_sustained_elapsed.per_second             Counter         sector/s        # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_hit.max.per_cycle_active                              Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the max of  
+                                                                                                            the number of operations per unit active cycle across all unit        
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.max.per_cycle_elapsed                             Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the max of  
+                                                                                                            the number of operations per elapsed cycle across all unit instances) 
+lts__t_sectors_lookup_hit.max.per_second                                    Counter         sector/s        # of LTS sectors that hit (This counter metric represents the max of  
+                                                                                                            the number of operations per second across all unit instances)        
+lts__t_sectors_lookup_hit.max.pct_of_peak_sustained_active                  Counter         %               # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_hit.max.pct_of_peak_sustained_elapsed                 Counter         %               # of LTS sectors that hit (This counter metric represents the max     
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.min                                               Counter         sector          # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.min.peak_sustained                                Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_hit.min.peak_sustained_active                         Counter         sector          # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_hit.min.peak_sustained_active.per_second              Counter         sector/s        # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.min.peak_sustained_elapsed                        Counter         sector          # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.min.peak_sustained_elapsed.per_second             Counter         sector/s        # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_hit.min.per_cycle_active                              Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the min of  
+                                                                                                            the number of operations per unit active cycle across all unit        
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.min.per_cycle_elapsed                             Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the min of  
+                                                                                                            the number of operations per elapsed cycle across all unit instances) 
+lts__t_sectors_lookup_hit.min.per_second                                    Counter         sector/s        # of LTS sectors that hit (This counter metric represents the min of  
+                                                                                                            the number of operations per second across all unit instances)        
+lts__t_sectors_lookup_hit.min.pct_of_peak_sustained_active                  Counter         %               # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_hit.min.pct_of_peak_sustained_elapsed                 Counter         %               # of LTS sectors that hit (This counter metric represents the min     
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.sum                                               Counter         sector          # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.sum.peak_sustained                                Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_hit.sum.peak_sustained_active                         Counter         sector          # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_hit.sum.peak_sustained_active.per_second              Counter         sector/s        # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_hit.sum.peak_sustained_elapsed                        Counter         sector          # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.sum.peak_sustained_elapsed.per_second             Counter         sector/s        # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_hit.sum.per_cycle_active                              Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the sum of  
+                                                                                                            the number of operations per unit active cycle across all unit        
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_hit.sum.per_cycle_elapsed                             Counter         sector/cycle    # of LTS sectors that hit (This counter metric represents the sum of  
+                                                                                                            the number of operations per elapsed cycle across all unit instances) 
+lts__t_sectors_lookup_hit.sum.per_second                                    Counter         sector/s        # of LTS sectors that hit (This counter metric represents the sum of  
+                                                                                                            the number of operations per second across all unit instances)        
+lts__t_sectors_lookup_hit.sum.pct_of_peak_sustained_active                  Counter         %               # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_hit.sum.pct_of_peak_sustained_elapsed                 Counter         %               # of LTS sectors that hit (This counter metric represents the sum     
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.avg                                              Counter         sector          # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.avg.peak_sustained                               Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_miss.avg.peak_sustained_active                        Counter         sector          # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_miss.avg.peak_sustained_active.per_second             Counter         sector/s        # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.avg.peak_sustained_elapsed                       Counter         sector          # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.avg.peak_sustained_elapsed.per_second            Counter         sector/s        # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_miss.avg.per_cycle_active                             Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            of the number of operations per unit active cycle across all unit     
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.avg.per_cycle_elapsed                            Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            of the number of operations per elapsed cycle across all unit         
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.avg.per_second                                   Counter         sector/s        # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            of the number of operations per second across all unit instances)     
+lts__t_sectors_lookup_miss.avg.pct_of_peak_sustained_active                 Counter         %               # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_miss.avg.pct_of_peak_sustained_elapsed                Counter         %               # of LTS sectors that missed (This counter metric represents the avg  
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.max                                              Counter         sector          # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.max.peak_sustained                               Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_miss.max.peak_sustained_active                        Counter         sector          # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_miss.max.peak_sustained_active.per_second             Counter         sector/s        # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.max.peak_sustained_elapsed                       Counter         sector          # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.max.peak_sustained_elapsed.per_second            Counter         sector/s        # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_miss.max.per_cycle_active                             Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            of the number of operations per unit active cycle across all unit     
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.max.per_cycle_elapsed                            Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            of the number of operations per elapsed cycle across all unit         
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.max.per_second                                   Counter         sector/s        # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            of the number of operations per second across all unit instances)     
+lts__t_sectors_lookup_miss.max.pct_of_peak_sustained_active                 Counter         %               # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_miss.max.pct_of_peak_sustained_elapsed                Counter         %               # of LTS sectors that missed (This counter metric represents the max  
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.min                                              Counter         sector          # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.min.peak_sustained                               Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_miss.min.peak_sustained_active                        Counter         sector          # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_miss.min.peak_sustained_active.per_second             Counter         sector/s        # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.min.peak_sustained_elapsed                       Counter         sector          # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.min.peak_sustained_elapsed.per_second            Counter         sector/s        # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_miss.min.per_cycle_active                             Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            of the number of operations per unit active cycle across all unit     
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.min.per_cycle_elapsed                            Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            of the number of operations per elapsed cycle across all unit         
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.min.per_second                                   Counter         sector/s        # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            of the number of operations per second across all unit instances)     
+lts__t_sectors_lookup_miss.min.pct_of_peak_sustained_active                 Counter         %               # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_miss.min.pct_of_peak_sustained_elapsed                Counter         %               # of LTS sectors that missed (This counter metric represents the min  
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.sum                                              Counter         sector          # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.sum.peak_sustained                               Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            peak sustained rate across all unit instances)                        
+lts__t_sectors_lookup_miss.sum.peak_sustained_active                        Counter         sector          # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            peak sustained rate achieved during unit active cycles across all     
+                                                                                                            unit instances)                                                       
+lts__t_sectors_lookup_miss.sum.peak_sustained_active.per_second             Counter         sector/s        # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            peak sustained rate achieved during unit active cycles per second     
+                                                                                                            across all unit instances)                                            
+lts__t_sectors_lookup_miss.sum.peak_sustained_elapsed                       Counter         sector          # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            peak sustained rate achieved during elapsed cycles across all unit    
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.sum.peak_sustained_elapsed.per_second            Counter         sector/s        # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            peak sustained rate achieved during elapsed cycles per second across  
+                                                                                                            all unit instances)                                                   
+lts__t_sectors_lookup_miss.sum.per_cycle_active                             Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            of the number of operations per unit active cycle across all unit     
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.sum.per_cycle_elapsed                            Counter         sector/cycle    # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            of the number of operations per elapsed cycle across all unit         
+                                                                                                            instances)                                                            
+lts__t_sectors_lookup_miss.sum.per_second                                   Counter         sector/s        # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            of the number of operations per second across all unit instances)     
+lts__t_sectors_lookup_miss.sum.pct_of_peak_sustained_active                 Counter         %               # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            percent of the peak sustained rate achieved during unit active        
+                                                                                                            cycles across all unit instances)                                     
+lts__t_sectors_lookup_miss.sum.pct_of_peak_sustained_elapsed                Counter         %               # of LTS sectors that missed (This counter metric represents the sum  
+                                                                                                            percent of the peak sustained rate achieved during elapsed cycles     
+                                                                                                            across all unit instances)                                            
+

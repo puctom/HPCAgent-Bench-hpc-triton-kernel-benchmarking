@@ -1,0 +1,2 @@
+reuse_graph: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 2.529 GiB
+host peak RSS 12247860 KiB, elapsed 65.46 s

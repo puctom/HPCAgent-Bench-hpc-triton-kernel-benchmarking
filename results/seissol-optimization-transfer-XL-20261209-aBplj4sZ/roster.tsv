@@ -1,0 +1,3 @@
+seissol_batched_gemm	sparseflux
+reduce_2d	tile128w2
+portfolio_optimization	fma

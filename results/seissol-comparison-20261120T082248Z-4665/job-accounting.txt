@@ -1,0 +1,8 @@
+JobID             State ExitCode    Elapsed        NodeList 
+------------ ---------- -------- ---------- --------------- 
+4665          COMPLETED      0:0   00:59:30  studgpu-node01 
+4665.extern   COMPLETED      0:0   00:59:30  studgpu-node01 
+4665.0        COMPLETED      0:0   00:59:30  studgpu-node01 
+4668          COMPLETED      0:0   00:01:41  studgpu-node01 
+4668.batch    COMPLETED      0:0   00:01:41  studgpu-node01 
+4668.extern   COMPLETED      0:0   00:01:41  studgpu-node01 

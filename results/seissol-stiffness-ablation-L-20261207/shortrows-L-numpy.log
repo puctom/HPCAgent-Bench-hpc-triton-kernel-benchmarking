@@ -1,0 +1,2 @@
+shortrows: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 0.539 GiB
+host peak RSS 3957708 KiB, elapsed 54.14 s

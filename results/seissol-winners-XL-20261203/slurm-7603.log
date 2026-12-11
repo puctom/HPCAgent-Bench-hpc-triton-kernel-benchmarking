@@ -1,0 +1,11 @@
+name, uuid, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5060 Ti, GPU-850f9060-6f2a-d959-2ed7-acb013b052c6, 615.71.09, 16311 MiB
+studgpu-node01.inf.ethz.ch
+pid 861817's current affinity list: 9-11
+2.14.1+cu132 3.8.0 2.5.3
+_CudaDeviceProperties(name='NVIDIA GeForce RTX 5060 Ti', major=12, minor=0, total_memory=15941MB, multi_processor_count=36, uuid=850f9060-6f2a-d959-2ed7-acb013b052c6, pci_bus_id=6, pci_device_id=0, pci_domain_id=0, L2_cache_size=32MB)
+sources/blocked_eager.py: OK
+sources/blocked_graph.py: OK
+sources/blocked_ordinary.py: OK
+sources/reuse_graph.py: OK
+sources/unblocked.py: OK

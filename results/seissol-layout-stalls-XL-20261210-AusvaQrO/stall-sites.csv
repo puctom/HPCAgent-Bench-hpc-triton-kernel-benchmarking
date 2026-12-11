@@ -1,0 +1,49 @@
+variant,stage,address,instruction,stalled_samples,stage_long_scoreboard_samples,stage_nonissue_samples
+columnruns,_stiffness,0x10005719480,"FFMA R34, R10, R9, R34",868,6450,8357
+columnruns,_stiffness,0x10005719370,"ISETP.GE.AND P2, PT, R26, 0x54, PT",437,6450,8357
+columnruns,_stiffness,0x1000571af10,"FFMA R27, R10, R24, R27",429,6450,8357
+columnruns,_stiffness,0x10005719640,"FFMA R33, R39, R9, R34",419,6450,8357
+columnruns,_stiffness,0x1000571a4f0,"FFMA R7, R34, R28, R7",348,6450,8357
+columnruns,_stiffness,0x1000571b410,"FFMA R27, R18, R24, R27",305,6450,8357
+columnruns,_flux,0x100057204c0,"FADD R7, R0, R7",484,1075,2363
+columnruns,_flux,0x1000571fff0,"FMUL R24, R25, R24",110,1075,2363
+columnruns,_flux,0x1000571ec80,"FMUL R34, R34, R35",99,1075,2363
+columnruns,_flux,0x1000571daa0,"FMUL R34, R34, R35",68,1075,2363
+columnruns,_flux,0x1000571ee20,"FMUL R8, R32, R8",31,1075,2363
+columnruns,_flux,0x1000571dc40,"FMUL R8, R32, R8",25,1075,2363
+original,_stiffness,0x10005715260,"FMUL R19, R19, R0",14309793,14785278,15773943
+original,_stiffness,0x10005715250,"IADD.64 R12, R12, 0x4",425065,14785278,15773943
+original,_stiffness,0x10005715280,"FMUL R18, R21, R18",29159,14785278,15773943
+original,_stiffness,0x10005715240,"IADD.64 R10, R10, 0x4",21261,14785278,15773943
+original,_stiffness,0x10005714e00,"LDC R1, c[0x0][0x37c]",0,14785278,15773943
+original,_stiffness,0x10005714e10,"S2R R0, SR_TID.X",0,14785278,15773943
+original,_flux,0x10005716160,"FMUL R37, R15, R14",385271,849513,1052417
+original,_flux,0x100057162c0,"FMUL R23, R23, R22",162846,849513,1052417
+original,_flux,0x100057168e0,"FADD R7, R22, R7",150395,849513,1052417
+original,_flux,0x10005716270,"FMUL R32, R32, R25",66354,849513,1052417
+original,_flux,0x10005716320,"FMUL R11, R11, R18",35598,849513,1052417
+original,_flux,0x100057164c0,"FMUL R22, R35, R22",16057,849513,1052417
+sparseflux,_stiffness,0x10005718de0,"FFMA R37, R5, R15, R6",965,9288,10879
+sparseflux,_stiffness,0x10005719000,"FFMA R37, R45, R6, R37",708,9288,10879
+sparseflux,_stiffness,0x10005719250,"FFMA R40, R44, R12, R40",660,9288,10879
+sparseflux,_stiffness,0x10005718cf0,"LEA R43, R11, R11, 0x3",370,9288,10879
+sparseflux,_stiffness,0x10005719050,"LEA R10, R41, R41, 0x3",367,9288,10879
+sparseflux,_stiffness,0x1000571b8f0,"FFMA R10, R41, R34, R32",339,9288,10879
+sparseflux,_flux,0x10005721cb0,"FADD R13, R0, R13",539,1254,2562
+sparseflux,_flux,0x100057203e0,"FMUL R9, R12, R9",106,1254,2562
+sparseflux,_flux,0x1000571f200,"FMUL R9, R12, R9",103,1254,2562
+sparseflux,_flux,0x10005721690,"FMUL R20, R20, R37",94,1254,2562
+sparseflux,_flux,0x10005721980,"FMUL R0, R41, R0",44,1254,2562
+sparseflux,_flux,0x10005720440,"FMUL R12, R43, R5",28,1254,2562
+tiledscratch,_stiffness,0x10005718e00,"FFMA R39, R41, R43, R30",570,5544,7107
+tiledscratch,_stiffness,0x10005719270,"FFMA R30, R11, R10, R40",449,5544,7107
+tiledscratch,_stiffness,0x10005718fd0,"FFMA R15, R34, R8, R39",380,5544,7107
+tiledscratch,_stiffness,0x1000571b8e0,"FFMA R26, R37, R45, R14",245,5544,7107
+tiledscratch,_stiffness,0x10005719060,"FFMA R36, R13, R44, R36",237,5544,7107
+tiledscratch,_stiffness,0x10005718cf0,"LEA R45, R39, R39, 0x3",217,5544,7107
+tiledscratch,_flux,0x10005721dc0,"FADD R7, R0, R7",503,1181,2459
+tiledscratch,_flux,0x10005720580,"FMUL R34, R34, R35",98,1181,2459
+tiledscratch,_flux,0x100057218f0,"FMUL R24, R25, R24",88,1181,2459
+tiledscratch,_flux,0x1000571f3a0,"FMUL R34, R34, R35",74,1181,2459
+tiledscratch,_flux,0x10005720720,"FMUL R8, R32, R8",48,1181,2459
+tiledscratch,_flux,0x1000571f540,"FMUL R8, R32, R8",40,1181,2459

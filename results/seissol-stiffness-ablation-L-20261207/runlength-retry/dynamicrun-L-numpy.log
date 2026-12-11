@@ -1,0 +1,2 @@
+dynamicrun: 34/34 NumPy checks passed, peak PyTorch CUDA allocation 0.539 GiB
+host peak RSS 3915268 KiB, elapsed 25.23 s

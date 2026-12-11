@@ -1,0 +1,5 @@
+run,status,validated,samples
+control-XL-r1,ok,1,20
+fluxfma-XL-r1,ok,1,20
+fluxfma-XL-r2,ok,1,20
+control-XL-r2,ok,1,20
