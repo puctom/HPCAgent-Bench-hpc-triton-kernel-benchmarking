@@ -89,20 +89,14 @@ unaffected by the tracer.
 |---|---|---|
 | `vloc_time_split_{M,L}`, `slides/vloc_split_{M,L}` | Where does one call's time go? | v0 at L: 45 ms GPU busy, the rest of the 76 ms call the GPU waits for the host (1886 kernels). v5: 98% busy, 370 kernels. At M v0 is ~92% idle. |
 | `vloc_timeline_{M,L}`, `slides/vloc_timeline_M` | What does "waiting for the host" look like? | v0 at M: 352 kernels of 2–10 µs with gaps between; v5: 10 kernels. |
-| `vloc_dram_L`, `slides/vloc_l2_L` | What does L2 chunking change? | DRAM traffic 7.91 → 4.34 GB per call, **all of it writes**: cuFFT writes 2.93 → 0.33 GB, multiply 0.48 → 0.06, zero-fill 0.48 → 0.04. Reads are unchanged (cuFFT still reads 3.01 GB: each pass reads its input from DRAM). |
+| `vloc_dram_L`, `slides/vloc_l2_L` | What does L2 chunking change? | ncu default (caches flushed before every kernel): 7.91 → 4.34 GB, apparently all writes. **With a warm L2 (`--cache-control none`, as in a real run): 7.9 → 4.1 GB, reads 3.83 → 1.39 and writes 4.20 → 2.70 GB.** The flushed per-class split in these figures overstates reads. |
 | `vloc_instructions_L` | How much work runs? | ~600–720 M warp instructions, >85% in cuFFT; v3 removes torch's scale pass. |
 | `vloc_pipes_L`, `slides/vloc_pipes_L` | What limits each kernel? | cuFFT: FP64 pipe 82% busy, DRAM 20% → **FP64-bound**. Our kernels: memory-bound (multiply 90% of DRAM bandwidth). |
 | `vloc_stalls_L`, `slides/vloc_stalls_L` | Why do warps wait? | cuFFT: FP64 queue full (TEX throttle) 55%, block sync 23%, FP64 results 15%. Ours: memory 20–73%. |
 | `vloc_roofline_L` (team template) | How close to the hardware? | v5: 147 Gflop/s useful (5.74 Gflop by hand), 40% of the nominal fp64 peak; v7 149. |
 | `slides/fft_sizes` (`fft_sizes.py`) | How much does the grid size cost? | Over vloc's fuzzed range (n = 27..60) cuFFT's time per point varies 3.9× (n = 32: 0.32 ns, n = 58 = 2·29: 1.22 ns); primes up to 10× (139: 4.6 ns vs 140: 0.66). |
 
-**Why L2 chunking helps (measured, corrected 2026-12-11):** earlier text here said a chunk "stays in L2 from
-zero-fill through scatter, FFT, multiply and gather". The per-class read/write counters say otherwise: what the
-16 MB chunks save is the *write-back* of dirty data (a chunk's lines are overwritten or consumed while still in
-L2, the 512 MB batches of v1/v3 push them out to DRAM first). Reads do not drop. Time: multiply 2.6 → 1.6 ms and
-zero-fill 1.1 → 0.5 ms (ncu durations), but the smaller cuFFT calls (4 bands) run ~5% longer (36.7 → 38.4 ms in ncu;
-fewer blocks per launch, as v0's per-band calls), so the net gain is the measured 5%. In fp32, where cuFFT is
-memory-bound, the same chunks give 1.43× (L) and 2.16× (XL).
+**Why L2 chunking helps (re-measured 2026-12-11 with a warm L2):** Nsight Compute flushes all caches before every profiled kernel by default (`--cache-control all`). For a chain of kernels that pass data through L2 that is the wrong setting: each kernel starts cold, and its dirty lines are dropped at the next flush instead of being written back. Measured that way, v3 → v5 at L looked like "writes 3.98 → 0.44 GB, reads unchanged" (the earlier text here). With `ncu --cache-control none` both drop: reads 3.83 → 1.39 GB, writes 4.20 → 2.70 GB per call (`ncu_nocache_*` in `results/vloc_prof`; totals are reliable, the per-kernel split of writes is not, since a dirty line is written back by whichever later kernel evicts it). Time at L fp64: −5% only, because fp64 cuFFT is FP64-bound. In fp32 at XL (memory-bound cuFFT): 66.7 → 36.1 GB and 184.8 → 84.8 ms. Chunk sweep (fp32, v4 with a forced chunk, `job8.sh`): XL 1 band (18 MB) 80 ms, 2 bands (37 MB > L2) 174 ms; L U-shaped, 1 band 54.5 ms (host-bound), 9 bands 7.05 ms, 145 bands 11.3 ms. In-place cuFFT (v7, CuPy) cuts GPU time 15% at XL fp32 but the call is slower (92.5 vs 84.8 ms): 450 CuPy calls of host time.
 
 **Why cuFFT gets faster from v0 to v1 (37.4 → 33.2 ms GPU time):** v0's per-band transforms launch 225 / 450 blocks
 per kernel on 36 SMs (partial last waves, start-up and drain per kernel, 870 kernels); batched, the same kernels run
@@ -164,8 +158,8 @@ tolerances). Medians in ms, 20 calls (`figures/vloc_speedup_fp32`, `figures/vloc
 
 - In fp32 cuFFT is no longer FP64-bound but memory-bound, so **L2 chunking (v4) becomes the decisive step**: 1.43× over
   v3 at L and 2.16× at XL (fp64: 1.05× and 1.00×). At XL, v1/v3's 512 MB chunks are *slower than the per-band v0*
-  (one 132³ complex64 band, 18 MB, stays in L2): DRAM traffic per call 65.8 GB (v3) vs 38.8 GB (v4)
-  (`figures/vloc_dram_{L,XL}_fp32`).
+  (one 132³ complex64 band, 18 MB, stays in L2): DRAM traffic per call 66.7 GB (v3) vs 36.1 GB (v4) with a warm L2
+  (65.8 vs 38.8 GB with ncu's default cache flush, `figures/vloc_dram_{L,XL}_fp32`).
 - v5 is 3% (L) and 6% (XL) slower than v4 in fp32 (CIs disjoint): its in-kernel `nl[igk]` double lookup adds scatter
   and gather traffic (XL: +0.7 GB) that fp64 hid behind the FP64-bound FFTs. The best version depends on precision.
 - v0 barely changes with precision at S–L (host-bound), so in fp32 the batching gain at L grows to 9×.
