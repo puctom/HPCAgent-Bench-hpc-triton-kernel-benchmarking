@@ -7,7 +7,8 @@ profile.sh:
 Sources (every figure names its own in the .md table next to it):
   * times of a call: the harness (profiling/canon.db, validated triton-<version> runs, median of 20; fp32 from
     profiling/canon_fp32.db), never a profiler;
-  * GPU busy time and kernel classes: Nsight Systems (3 calls, the median call), no replay, real overlap;
+  * GPU busy time and kernel classes: Nsight Systems through the harness's call path (harness_call.py: the same
+    inputs, input copies, warm-up and CUDA-event bracket as run-framework), median of the timed calls;
   * bytes, instructions, flops, pipe use: Nsight Compute counters, every kernel of one call (ncu_counts_*);
   * stall reasons: Nsight Compute --set full on the first FULL_LAUNCHES kernels of one call (ncu_full_*), weighted
     by kernel duration (every band / chunk runs the same kernels, so the first ones are representative).
@@ -103,7 +104,7 @@ def nsys_calls(path: pathlib.Path) -> list[dict] | None:
     rng = c.execute("SELECT start, end, coalesce(text, (SELECT value FROM StringIds WHERE id = textId)) "
                     "FROM NVTX_EVENTS WHERE end IS NOT NULL ORDER BY start").fetchall()
     for s, e, t in rng:
-        if not str(t).startswith("call"):
+        if not str(t).startswith("call") or str(t) == "call 0":  # harness path: call 0 is the warm-up call
             continue
         ks = c.execute("SELECT k.start, k.end, sn.value FROM CUPTI_ACTIVITY_KIND_KERNEL k "
                        "JOIN StringIds sn ON sn.id = k.demangledName WHERE k.start >= ? AND k.end <= ? ORDER BY k.start",
@@ -155,7 +156,7 @@ def fig_time_split(P, OUT, preset):
     ct = canon(REPO / "profiling/canon.db", preset)
     rows, vs = [], []
     for v in VERS:
-        calls = nsys_calls(P / f"nsys_{v}_{SIZES[preset]}_fp64.sqlite")
+        calls = nsys_calls(prof_file(P, "nsys", v, preset, ext="sqlite"))
         if not calls or SHORT[v] not in ct:
             continue
         c = sorted(calls, key=lambda x: x["busy"])[len(calls) // 2]
@@ -198,7 +199,7 @@ def fig_timeline(P, OUT, preset):
     """Q: what does 'waiting for the host' look like? Kernels of one call on a time axis, v0 vs v5 (nsys)."""
     data = []
     for v in ("v0_baseline", "v5_lean"):
-        calls = nsys_calls(P / f"nsys_{v}_{SIZES[preset]}_fp64.sqlite")
+        calls = nsys_calls(prof_file(P, "nsys", v, preset, ext="sqlite"))
         if calls:
             data.append((v, sorted(calls, key=lambda x: x["wall"])[len(calls) // 2]))
     if len(data) < 2:
@@ -228,8 +229,15 @@ def fig_timeline(P, OUT, preset):
        "Median-wall of 3 profiled calls. Tracing slows the host side, so wall here > harness time; busy is exact.")
 
 
+def prof_file(P, kind, v, preset, prec="fp64", ext="csv"):
+    """The profile of v at preset: the harness-path one (profile.sh: <kind>_<v>_<preset>_<prec>) if present, else the
+    older one_call.py one (<kind>_<v>_<ngrid>x<m>_<prec>; fp32 side experiment only)."""
+    new = P / f"{kind}_{v}_{preset}_{prec}.{ext}"
+    return new if new.exists() else P / f"{kind}_{v}_{SIZES[preset]}_{prec}.{ext}"
+
+
 def counts(P, v, preset, prec="fp64"):
-    return ncu_rows(P / f"ncu_counts_{v}_{SIZES[preset]}_{prec}.csv")
+    return ncu_rows(prof_file(P, "ncu_counts", v, preset, prec))
 
 
 def fig_dram(P, OUT, preset, prec="fp64", vers=VERS):
@@ -380,7 +388,7 @@ STALLS = [("tex_throttle", "FP64 queue full (TEX throttle)", style.BLUE),
 def fig_stalls(P, OUT, preset, v="v5_lean"):
     """Q: when a warp cannot issue, what is it waiting for? (ncu PC sampling, --set full; samples summed per class,
     so longer kernels weigh more)."""
-    r = ncu_rows(P / f"ncu_full_{v}_{SIZES[preset]}_fp64.csv")
+    r = ncu_rows(prof_file(P, "ncu_full", v, preset))
     if not r:
         return
     pre = "smsp__pcsamp_warps_issue_stalled_"
