@@ -583,6 +583,56 @@ def fig_l2(out, vers=("v3_nonorm", "v5_lean"), preset="L"):
               NCU_FOOT + " Writes vanish because a chunk's dirty lines are overwritten / consumed in L2 before they are "
               "evicted; every cuFFT pass still reads its input from DRAM, and the smaller FFT calls run ~5% longer.")
 
+def fig_lxl(out):
+    """Main storyline figure: L and XL only, plain port vs best, fp64 (graded) and fp32 (allowed side experiment)."""
+    ks = [("qe_vloc_psi_k_acc", "vloc_psi_k_acc", "v5", "v4"), ("qe_vexx_k", "vexx_k", "v3", "v3"),
+          ("qe_cegterg", "cegterg", "v2", None)]
+    fig, ax = ss.figure(bottom=0.25)
+    x, xs, labs = 0.0, [], []
+    series = [("fp64: plain port v0", GREY, CANON, "v0"), ("fp64: best", B, CANON, None),
+              ("fp32: plain port v0", "#f9c9a8", CANON32, "v0"), ("fp32: best", O, CANON32, None)]
+    seen = set()
+    for k, name, b64, b32 in ks:
+        c64, c32 = canon(k), canon(k, CANON32)
+        start = x
+        for p in ("L", "XL"):
+            vals = []
+            for lab, col, db, run in series:
+                ct = c64 if db is CANON else c32
+                r = run or (b64 if db is CANON else b32)
+                if r is None or (r, p) not in ct:
+                    vals.append(None)
+                    continue
+                vals.append((lab, col, ct[(r, p)][0]))
+            w = 0.2
+            for j, v in enumerate(vals):
+                if v is None:
+                    continue
+                lab, col, t = v
+                ax.bar(x + (j - 1.5) * w, t, w * 0.92, color=col, label=lab if lab not in seen else None)
+                seen.add(lab)
+            for j0, j1 in ((0, 1), (2, 3)):
+                if vals[j0] and vals[j1]:
+                    sp = vals[j0][2] / vals[j1][2]
+                    ax.text(x + (j1 - 1.5) * w, vals[j1][2] * 1.12, f"{sp:.2g}×", ha="center", va="bottom",
+                            fontsize=12, fontweight="bold")
+            xs.append(x)
+            labs.append(p)
+            x += 1
+        ax.text((start + x - 1) / 2, -0.075, name, transform=ax.get_xaxis_transform(), ha="center", va="top",
+                fontsize=15, fontweight="bold")
+        x += 0.6
+    ax.set_xticks(xs, labs)
+    ax.set_yscale("log")
+    ax.set_ylabel("median time per call [ms]")
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4, fontsize=13)
+    ss.finish(fig, out / "lxl_summary", "At L/XL: 1.1–2.4× in fp64, up to 9× in fp32",
+              "Median time per call [ms], log scale, L and XL; label = speedup of the best version over the plain port",
+              "Harness medians of 20 validated calls: fp64 = the graded precision (canon.db), fp32 = allowed side experiment "
+              "(canon_fp32.db; cegterg allows fp64 only). Best: vloc v5 (fp64) / v4 (fp32), vexx_k v3, cegterg v2.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=pathlib.Path, default=VDIR / "figures/slides")
@@ -614,6 +664,7 @@ def main():
     fig_vexx_split(out)
     fig_cg_split(out)
     fig_dwarf(out)
+    fig_lxl(out)
     fig_pipes(out)
     fig_stalls(out)
     fig_l2(out)

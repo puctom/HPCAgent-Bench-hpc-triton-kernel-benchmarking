@@ -11,8 +11,8 @@ over the tracked file for each harness run and restores it from git afterwards.
 | `v3_nonorm.py` | Both FFTs unscaled; 1/nnr folded into the v multiply (torch's `out=` FFT path adds a scale pass) | 40.9 | kept |
 | `v4_l2chunk.py` | Chunks of half the L2 (16 MB here) when a band fits in L2: a chunk's dirty data is reused in L2 instead of written back (DRAM writes −90%) | 39.1 | kept |
 | `v5_lean.py` | `nl[igk]` lookup inside the kernels, fewer host ops (about 10% at S/M) | 39.1 | **best** |
-| `v6_cupyfft.py` | v5 with cuFFT through CuPy (the repo's library rule), in place (`cupyx.scipy.fft`, `overwrite_x`) | 38.6 | rule-compliant; S 1.28 ms (2× v5) |
-| `v7_cupyplan.py` | v6 with the cuFFT plan cached and executed directly (`PlanNd.fft`, in place) | 38.5 | rule-compliant; S 0.73, M 1.05 ms |
+| `v6_cupyfft.py` | v5 with cuFFT through CuPy (the repo's library rule), in place (`cupyx.scipy.fft`, `overwrite_x`) | 38.6 | rule-compliant; XL 758 ms (−2.4% vs v5); S 1.28 ms (2× v5) |
+| `v7_cupyplan.py` | v6 with the cuFFT plan cached and executed directly (`PlanNd.fft`, in place) | 38.5 | rule-compliant; XL 758 ms; S 0.73, M 1.05 ms |
 | `v2_pruned.py` | Pruned FFT as 3 × 1-D over the occupied box (phase shift cancels) | 68.9 (0.57× v4) | failed |
 | `v2b_pruned_slab.py` | QE-style: 1-D along z on box columns, then 2-D planes | 53.6 (0.73× v4) | failed |
 | `x_fill_failed.py` | Inverse map + one coalesced fill instead of zero + scatter | 39.3 (0.99× v4) | failed |
@@ -141,6 +141,12 @@ Open a report in the Nsight GUIs on your laptop: copy `results/vloc_prof/*.ncu-r
 | fft_1d, stockham_fft | 162, 1112 ms | 100% | hand-written Triton FFT kernels | kernel design (radix, shared memory) |
 
 vexx_k and cegterg variants: `../../qe_vexx_k/triton_variants/`, `../../qe_cegterg/triton_variants/`.
+
+**Why we stop at cuFFT.** At L/XL cuFFT is 90% of vloc's GPU time (81% for vexx_k) and already keeps the FP64
+unit 82% busy (~74% of the fp64 instruction peak at its add/mul/FMA mix). The dwarf's own hand-written Triton FFT
+(`fft_1d`, forward + inverse per call) takes 640 ms at L and 2233 ms at XL against 2 × 26 ms and 2 × 89 ms for cuFFT
+on the same N (`~/HPC/scripts/fft1d_ref.py`, job 7): ~12× slower. Writing our own FFT would not beat the library;
+what would move the floor is fp32, a GPU with fast fp64, or an algorithm with fewer transforms.
 
 ### fp32 side experiment (2026-12-11; not the graded precision)
 
