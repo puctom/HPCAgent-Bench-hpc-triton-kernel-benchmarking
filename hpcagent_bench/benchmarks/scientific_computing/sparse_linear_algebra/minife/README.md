@@ -10,27 +10,44 @@ stopping tests run on the host.
 
 ## Versions
 
-Times are harness medians at preset XL (fp64, RTX 5060 Ti, 2026-12-02). Every version passed validation.
+Times are harness medians at preset XL (fp64, RTX 5060 Ti, 1 warm-up + 20 timed calls, 2026-12-10). Every version
+passed validation.
 
 | Version | Change | XL (ms) | vs base | vs v0 | vs Numba |
 |---|---|---:|---:|---:|---:|
-| v0 | Baseline: one program per SpMV row looping over its nonzeros, one-program dot, one element per thread | 15054 | | 1.0x | 0.31x |
-| v1a | SpMV row spread over a warp: one nonzero per thread, `tl.sum` per row | 2524 | 5.97x (v0) | 6.0x | 1.86x |
-| v1b | 4 rows per SpMV program (4 warps), for occupancy | 2237 | 1.13x (v1a) | 6.7x | 2.10x |
-| v2a | Parallel dot: partial sums from n/1024 programs, then one program adds them | 1198 | 1.87x (v1b) | 12.6x | 3.92x |
-| v2b | Dot with 8 elements per thread and unmasked full blocks (16-byte loads) | 1123 | 1.07x (v2a) | 13.4x | 4.19x |
-| v3 | Same for the vector updates | 1121 | 1.00x (v2b) | 13.4x | 4.19x |
-| v4 | int32 column indices, cast once per call (12 instead of 16 bytes per nonzero) | 1040 | 1.08x (v3) | 14.5x | 4.52x |
-| v5 | 32 rows per SpMV program on 4 warps: more loads in flight per thread | 1016 | 1.02x (v4) | 14.8x | 4.63x |
-| v6 | Fusion: p.Ap inside the SpMV; x and r updates and r.r in one kernel | 1199 | 0.85x (v5) | 12.6x | 3.92x |
-| v7 | 8 lanes per row, each summing 4 nonzeros (shorter row reduction) | 793 | 1.28x (v5) | 19.0x | 5.93x |
-| **v8** | **v7 plus v6's fusion** | **765** | 1.04x (v7) | 19.7x | 6.15x |
+| v0 | Baseline: one program per SpMV row looping over its nonzeros, one-program dot, one element per thread | 15528 | | 1.0x | 0.30x |
+| v1a | SpMV row spread over a warp: one nonzero per thread, `tl.sum` per row | 2573 | 6.03x (v0) | 6.0x | 1.83x |
+| v1b | 4 rows per SpMV program (4 warps), for occupancy | 2278 | 1.13x (v1a) | 6.8x | 2.06x |
+| v2a | Parallel dot: partial sums from n/1024 programs, then one program adds them | 1209 | 1.88x (v1b) | 12.8x | 3.89x |
+| v2b | Dot with 8 elements per thread and unmasked full blocks (16-byte loads) | 1130 | 1.07x (v2a) | 13.7x | 4.16x |
+| v3 | Same for the vector updates | 1127 | 1.00x (v2b) | 13.8x | 4.17x |
+| v4 | int32 column indices, cast once per call (12 instead of 16 bytes per nonzero) | 1061 | 1.06x (v3) | 14.6x | 4.43x |
+| v5 | 32 rows per SpMV program on 4 warps: more loads in flight per thread | 1040 | 1.02x (v4) | 14.9x | 4.52x |
+| v6 | Fusion: p.Ap inside the SpMV; x and r updates and r.r in one kernel | 1230 | 0.85x (v5) | 12.6x | 3.82x |
+| v7 | 8 lanes per row, each summing 4 nonzeros (shorter row reduction) | 797 | 1.30x (v5) | 19.5x | 5.90x |
+| **v8** | **v7 plus v6's fusion** | **764** | 1.04x (v7) | 20.3x | 6.16x |
 
 Numba (CPU) baseline: 4701.8 ms.
 
 Measured more carefully (5 warm-up calls, then 30 calls timed with CUDA events, 3 separate processes), v8 takes
 753.9 ms. That is 1.10x faster than the same CG written with cuSPARSE SpMV and cuBLAS dots (829.6 ms), and it reaches
 about 90% of the DRAM bandwidth limit (448 GB/s) for the traffic CG cannot avoid.
+
+## Reproducing the times
+
+All Triton times come from the harness CLI through `profiling/tools/bench.sh`, which runs
+`hpcagent-bench run-framework -f triton` with validation for each `kernel:version:preset`, records the result in
+`profiling/canon.db` as run `triton-<version>` and writes a log to `profiling/minife/logs/`. One GPU job for the whole
+table, from the repo root (v0 takes about 15 s per call, so it goes last):
+
+```
+RUNS="$(for v in v8 v7 v6 v5 v4 v3 v2b v2a v1b v1a v0; do printf 'minife:%s:XL ' $v; done)" \
+  sbatch -A dphpc --gpus 5060ti:1 -t 45 --wrap "bash profiling/tools/bench.sh"
+```
+
+The Numba baseline is the team's `cpu-numba` run in the same `canon.db`. The careful v8 and cuSPARSE+cuBLAS
+measurement above comes from `profiling/tools/rigorous.sh`; `profiling/README.md` lists the command and where the
+data is.
 
 ## Notes
 
