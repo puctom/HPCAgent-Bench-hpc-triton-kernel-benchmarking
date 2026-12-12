@@ -1,0 +1,143 @@
+{
+ "meta": {
+  "kernel": "minife",
+  "version": "ref_cusparse",
+  "preset": "XL",
+  "dtype": "float64",
+  "date": "2026-12-02T21:27:44",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "commit": "c6bd1abf0 (+uncommitted)",
+  "size": {
+   "rows": 7189057,
+   "nnz": 192100033,
+   "ptr_bytes": 4,
+   "idx_bytes": 4,
+   "val_bytes": 8,
+   "dot_arrays": 1.5
+  },
+  "cupy": "14.2.0",
+  "cusparse": "cupyx.cusparse.spmv (generic SpMV, CSR, default alg)"
+ },
+ "timed_ms": [
+  829.962646484375,
+  829.9368896484375,
+  829.9315185546875,
+  830.0857543945312,
+  830.0099487304688
+ ],
+ "median_ms": 829.962646484375,
+ "profiled": {
+  "wall_ms": 837.0886398479342,
+  "busy_ms": 823.3835556640626,
+  "host": {
+   "launches": 1016,
+   "syncs": 410
+  },
+  "host_breakdown": {
+   "groups": {
+    "waiting for the GPU": 0.9227890000000001,
+    "Triton kernel launch": 0.0,
+    "torch ops (alloc / copy)": 0.016309000000000004,
+    "Python + profiler": 836.1495418479343
+   },
+   "functions": {}
+  }
+ },
+ "categories": {
+  "SpMV": 617.2387869999999,
+  "vector update": 166.2982679999998,
+  "dot": 39.73580600000002,
+  "readback (DtoH)": 0.11072799999999984
+ },
+ "bandwidth": {
+  "SpMV": {
+   "ops": 103,
+   "gbs": 408.6669599070417
+  },
+  "dot": {
+   "ops": 202,
+   "gbs": 438.5534338475478
+  }
+ },
+ "kernels": [
+  {
+   "kernel": "void cusparse::csrmv_v3_kernel<std::integral_constant<bool, false>, int, int, double, double, double, double, void>(cusparse::KernelCoeffs<double>, int const*, int const*, int const*, double const*, int, int, int, double const*, double*, int*, double*) grid=[37520, 1, 1]",
+   "category": "SpMV",
+   "launches": 103,
+   "total_ms": 610.7398879999998,
+   "mean_us": 5929.513475728153
+  },
+  {
+   "kernel": "void axpy_kernel_val<double, double>(cublasAxpyParamsVal<double, double, double>) grid=[18722, 1, 1]",
+   "category": "vector update",
+   "launches": 303,
+   "total_ms": 126.5884419999998,
+   "mean_us": 417.78363696369576
+  },
+  {
+   "kernel": "void dot_kernel<double, 128, 0, cublasDotParams<cublasGemvTensor<double const>, cublasGemvTensorStridedBatched<double> > >(cublasDotParams<cublasGemvTensor<double const>, cublasGemvTensorStridedBatched<double> >) grid=[432, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 38.10002600000002,
+   "mean_us": 188.61399009901
+  },
+  {
+   "kernel": "void scal_kernel_val<double, double>(cublasScalParamsVal<double, double>) grid=[18722, 1, 1]",
+   "category": "vector update",
+   "launches": 99,
+   "total_ms": 26.713318000000015,
+   "mean_us": 269.8314949494951
+  },
+  {
+   "kernel": "Memset (Device)",
+   "category": "vector update",
+   "launches": 103,
+   "total_ms": 11.843552999999995,
+   "mean_us": 114.98595145631063
+  },
+  {
+   "kernel": "void cusparse::(anonymous namespace)::csr_partition_kernel<int, int>(int const*, int, int, int, int, long, int*, int) grid=[147, 1, 1]",
+   "category": "SpMV",
+   "launches": 103,
+   "total_ms": 6.498899000000002,
+   "mean_us": 63.09610679611652
+  },
+  {
+   "kernel": "Memcpy DtoD (Device -> Device)",
+   "category": "vector update",
+   "launches": 4,
+   "total_ms": 1.152955,
+   "mean_us": 288.23875
+  },
+  {
+   "kernel": "cupy_copy__float64_float64 grid=[56165, 1, 1]",
+   "category": "dot",
+   "launches": 4,
+   "total_ms": 1.108185,
+   "mean_us": 277.04625
+  },
+  {
+   "kernel": "void reduce_1Block_kernel<double, 128, 7, cublasGemvTensorStridedBatched<double>, cublasGemvTensor<double>, cublasGemvTensor<double> >(double const*, double, cublasGemvTensorStridedBatched<double>, int, double const*, double, cublasGemvTensor<double>, cublasGemvTensor<double>, cublasPointerMode_t, cublasLtEpilogue_t, cublasGemvTensorStridedBatched<biasType<cublasGemvTensor<double>::value_type, double>::type const>) grid=[1, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 0.527595,
+   "mean_us": 2.6118564356435643
+  },
+  {
+   "kernel": "Memcpy DtoH (Device -> Pageable)",
+   "category": "readback (DtoH)",
+   "launches": 202,
+   "total_ms": 0.11072799999999984,
+   "mean_us": 0.5481584158415833
+  }
+ ],
+ "spmv_alone": {
+  "median_ms": 6.122080087661743,
+  "gbs": 400.0244206108319,
+  "min_bytes": 2448981540
+ },
+ "max_rel_diff_vs": {
+  "v4": 1.5908349597717977e-15
+ }
+}

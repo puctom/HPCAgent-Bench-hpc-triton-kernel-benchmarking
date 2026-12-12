@@ -1,0 +1,174 @@
+{
+ "meta": {
+  "kernel": "minife",
+  "version": "ref_cusparse",
+  "preset": "XL",
+  "dtype": "float64",
+  "date": "2026-12-02T23:47:51",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "commit": "c6bd1abf0 (+uncommitted)",
+  "size": {
+   "rows": 7189057,
+   "nnz": 192100033,
+   "ptr_bytes": 4,
+   "idx_bytes": 4,
+   "val_bytes": 8
+  },
+  "cupy": "14.2.0",
+  "cusparse": "cupyx.cusparse.spmv (generic SpMV, CSR, default alg)"
+ },
+ "warmup_ms": [
+  995.4644165039062,
+  829.630126953125,
+  831.9564208984375,
+  829.5176391601562,
+  829.6625366210938
+ ],
+ "timed_ms": [
+  829.5258178710938,
+  829.5385131835938,
+  829.454345703125,
+  829.58642578125,
+  829.5106201171875,
+  829.5083618164062,
+  829.444580078125,
+  829.598876953125,
+  829.4868774414062,
+  829.632568359375,
+  829.5729370117188,
+  829.5911254882812,
+  829.5685424804688,
+  829.5860595703125,
+  829.565185546875,
+  829.7295532226562,
+  829.537109375,
+  829.6599731445312,
+  829.8790893554688,
+  830.1183471679688,
+  829.9708251953125,
+  830.0401000976562,
+  829.9612426757812,
+  830.0850219726562,
+  829.900390625,
+  830.0267944335938,
+  829.962646484375,
+  830.0924682617188,
+  830.1199951171875,
+  830.1107788085938
+ ],
+ "median_ms": 829.61572265625,
+ "profiled": {
+  "wall_ms": 844.2011335864663,
+  "busy_ms": 822.982431640625,
+  "host": {
+   "launches": 1016,
+   "syncs": 410
+  },
+  "host_breakdown": {
+   "groups": {
+    "waiting for the GPU": 0.8894360000000001,
+    "Triton kernel launch": 0.0,
+    "torch ops (alloc / copy)": 0.01865,
+    "Python + profiler": 843.2930475864663
+   },
+   "functions": {}
+  }
+ },
+ "categories": {
+  "SpMV": 616.9774859999999,
+  "vector update": 166.2508170000001,
+  "dot": 39.64496400000001,
+  "readback (DtoH)": 0.10918999999999993
+ },
+ "bandwidth": {
+  "dot": {
+   "ops": 202,
+   "gbs": 586.0777733081052
+  },
+  "SpMV": {
+   "ops": 103,
+   "gbs": 408.84003767359513
+  }
+ },
+ "kernels": [
+  {
+   "kernel": "void cusparse::csrmv_v3_kernel<std::integral_constant<bool, false>, int, int, double, double, double, double, void>(cusparse::KernelCoeffs<double>, int const*, int const*, int const*, double const*, int, int, int, double const*, double*, int*, double*) grid=[37520, 1, 1]",
+   "category": "SpMV",
+   "launches": 103,
+   "total_ms": 610.4955969999999,
+   "mean_us": 5927.1417184466
+  },
+  {
+   "kernel": "void axpy_kernel_val<double, double>(cublasAxpyParamsVal<double, double, double>) grid=[18722, 1, 1]",
+   "category": "vector update",
+   "launches": 303,
+   "total_ms": 126.4202470000001,
+   "mean_us": 417.22853795379575
+  },
+  {
+   "kernel": "void dot_kernel<double, 128, 0, cublasDotParams<cublasGemvTensor<double const>, cublasGemvTensorStridedBatched<double> > >(cublasDotParams<cublasGemvTensor<double const>, cublasGemvTensorStridedBatched<double> >) grid=[432, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 38.00618400000001,
+   "mean_us": 188.1494257425743
+  },
+  {
+   "kernel": "void scal_kernel_val<double, double>(cublasScalParamsVal<double, double>) grid=[18722, 1, 1]",
+   "category": "vector update",
+   "launches": 99,
+   "total_ms": 26.765354000000006,
+   "mean_us": 270.3571111111112
+  },
+  {
+   "kernel": "Memset (Device)",
+   "category": "vector update",
+   "launches": 103,
+   "total_ms": 11.913924999999999,
+   "mean_us": 115.66917475728155
+  },
+  {
+   "kernel": "void cusparse::(anonymous namespace)::csr_partition_kernel<int, int>(int const*, int, int, int, int, long, int*, int) grid=[147, 1, 1]",
+   "category": "SpMV",
+   "launches": 103,
+   "total_ms": 6.481889,
+   "mean_us": 62.930961165048544
+  },
+  {
+   "kernel": "Memcpy DtoD (Device -> Device)",
+   "category": "vector update",
+   "launches": 4,
+   "total_ms": 1.1512909999999998,
+   "mean_us": 287.82275
+  },
+  {
+   "kernel": "cupy_copy__float64_float64 grid=[56165, 1, 1]",
+   "category": "dot",
+   "launches": 4,
+   "total_ms": 1.10745,
+   "mean_us": 276.8625
+  },
+  {
+   "kernel": "void reduce_1Block_kernel<double, 128, 7, cublasGemvTensorStridedBatched<double>, cublasGemvTensor<double>, cublasGemvTensor<double> >(double const*, double, cublasGemvTensorStridedBatched<double>, int, double const*, double, cublasGemvTensor<double>, cublasGemvTensor<double>, cublasPointerMode_t, cublasLtEpilogue_t, cublasGemvTensorStridedBatched<biasType<cublasGemvTensor<double>::value_type, double>::type const>) grid=[1, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 0.5313300000000004,
+   "mean_us": 2.630346534653467
+  },
+  {
+   "kernel": "Memcpy DtoH (Device -> Pageable)",
+   "category": "readback (DtoH)",
+   "launches": 202,
+   "total_ms": 0.10918999999999993,
+   "mean_us": 0.5405445544554451
+  }
+ ],
+ "spmv_alone": {
+  "median_ms": 6.126271963119507,
+  "gbs": 399.75070560742375,
+  "min_bytes": 2448981540
+ },
+ "max_rel_diff_vs": {
+  "v4": 1.5908349597717977e-15
+ }
+}

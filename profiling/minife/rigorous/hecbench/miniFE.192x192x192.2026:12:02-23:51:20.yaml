@@ -1,0 +1,60 @@
+Mini-Application Name: miniFE
+Mini-Application Version: 2.0
+Global Run Parameters: 
+  dimensions: 
+    nx: 192
+    ny: 192
+    nz: 192
+  load_imbalance: 0
+  mv_overlap_comm_comp: 0 (no)
+  number of processors: 1
+  ScalarType: double
+  GlobalOrdinalType: int
+  LocalOrdinalType: int
+Platform: 
+  hostname: student-cluster2.inf.ethz.ch
+  kernel name: 'Linux'
+  kernel release: '7.0.0-44-generic'
+  processor: 'x86_64'
+Build: 
+  CXX: '/cluster/data/cuda/x86_64/12.9/bin/nvcc'
+  compiler version: 'nvcc: NVIDIA (R) Cuda compiler driver'
+  CXXFLAGS: '-I. -I../utils -I../fem -DMINIFE_SCALAR=double -DMINIFE_LOCAL_ORDINAL=int -DMINIFE_GLOBAL_ORDINAL=int -DMINIFE_RESTRICT=__restrict__ -O3 -std=c++17 -x cu -arch=sm_120 -DMINIFE_CSR_MATRIX '
+  using MPI: no
+Run Date/Time: 2026-12-02, 23-50-36
+Rows-per-proc Load Imbalance: 
+  Largest (from avg, %): 0
+  Std Dev (%): 0
+Matrix structure generation: 
+  Mat-struc-gen Time: 4.46495
+FE assembly: 
+  FE assembly Time: 13.4018
+Matrix attributes: 
+  Global Nrows: 7189057
+  Global NNZ: 192100033
+  Global Memory (GB): 2.20045
+  Pll Memory Overhead (MB): 0
+  Rows per proc MIN: 7189057
+  Rows per proc MAX: 7189057
+  Rows per proc AVG: 7.18906e+06
+  NNZ per proc MIN: 192100033
+  NNZ per proc MAX: 192100033
+  NNZ per proc AVG: 1.921e+08
+CG solve: 
+  Iterations: 200
+  Final Resid Norm: 0.000731923
+  WAXPY Time: 0.00782847
+  WAXPY Flops: 1.27827e+10
+  WAXPY Mflops: 1.63284e+06
+  DOT Time: 2.66851
+  DOT Flops: 5.66231e+09
+  DOT Mflops: 2121.9
+  MATVEC Time: 0.000661135
+  MATVEC Flops: 7.72242e+10
+  MATVEC Mflops: 1.16806e+08
+  Total: 
+    Total CG Time: 3.24542
+    Total CG Flops: 9.56692e+10
+    Total CG Mflops: 29478.2
+  Time per iteration: 0.0162271
+Total Program Time: 44.0934

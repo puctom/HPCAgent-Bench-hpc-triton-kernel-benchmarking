@@ -1,0 +1,184 @@
+{
+ "meta": {
+  "kernel": "minife",
+  "version": "v7",
+  "preset": "XL",
+  "dtype": "float64",
+  "date": "2026-12-02T23:45:42",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "commit": "c6bd1abf0 (+uncommitted)",
+  "size": {
+   "rows": 7189057,
+   "nnz": 192100033,
+   "ptr_bytes": 8,
+   "idx_bytes": 4,
+   "val_bytes": 8,
+   "dot_arrays": 1.5
+  },
+  "torch": "2.14.1+cu132",
+  "triton": "3.8.0"
+ },
+ "warmup_ms": [
+  2400.220703125,
+  785.2800903320312,
+  785.173583984375,
+  785.1990966796875,
+  784.9779052734375
+ ],
+ "timed_ms": [
+  785.1311645507812,
+  785.2168579101562,
+  785.5845336914062,
+  785.1773681640625,
+  785.20263671875,
+  785.1887817382812,
+  785.1298828125,
+  785.1649169921875,
+  785.0577392578125,
+  785.256103515625,
+  785.6389770507812,
+  785.1797485351562,
+  785.2086791992188,
+  785.058837890625,
+  785.2826538085938,
+  785.1549072265625,
+  785.2762451171875,
+  785.1986083984375,
+  785.0745849609375,
+  785.3070068359375,
+  785.20458984375,
+  785.182861328125,
+  785.19384765625,
+  785.0899047851562,
+  785.3108520507812,
+  785.1587524414062,
+  785.126708984375,
+  785.170166015625,
+  785.2398681640625,
+  785.1049194335938
+ ],
+ "median_ms": 785.1858215332031,
+ "profiled": {
+  "wall_ms": 796.7154216021299,
+  "busy_ms": 775.238955078125,
+  "host": {
+   "launches": 811,
+   "syncs": 412
+  },
+  "host_breakdown": {
+   "groups": {
+    "waiting for the GPU": 727.672711,
+    "Triton kernel launch": 48.366456,
+    "torch ops (alloc / copy)": 11.235177999999998,
+    "Python + profiler": 9.441076602129897
+   },
+   "functions": {
+    "minife": {
+     "calls": 1,
+     "inclusive_ms": 795.6914580000001
+    },
+    "cg_solve": {
+     "calls": 2,
+     "inclusive_ms": 792.59667
+    },
+    "dot": {
+     "calls": 202,
+     "inclusive_ms": 34.438526
+    },
+    "spmv": {
+     "calls": 103,
+     "inclusive_ms": 9.142511
+    }
+   }
+  }
+ },
+ "categories": {
+  "SpMV": 604.5651860000002,
+  "vector update": 128.055975,
+  "dot": 42.52757299999999,
+  "readback (DtoH)": 0.09026899999999997
+ },
+ "bandwidth": {
+  "SpMV": {
+   "ops": 103,
+   "gbs": 422.1331238150387
+  },
+  "dot": {
+   "ops": 202,
+   "gbs": 409.76413509418944
+  }
+ },
+ "kernels": [
+  {
+   "kernel": "spmv_kernel grid=[224659, 1, 1]",
+   "category": "SpMV",
+   "launches": 103,
+   "total_ms": 604.5651860000002,
+   "mean_us": 5869.56491262136
+  },
+  {
+   "kernel": "update_r_kernel grid=[7021, 1, 1]",
+   "category": "vector update",
+   "launches": 101,
+   "total_ms": 44.01767100000001,
+   "mean_us": 435.81852475247535
+  },
+  {
+   "kernel": "dot_partial_kernel grid=[7021, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 41.616145999999986,
+   "mean_us": 206.02052475247518
+  },
+  {
+   "kernel": "update_x_kernel grid=[7021, 1, 1]",
+   "category": "vector update",
+   "launches": 101,
+   "total_ms": 38.086142999999986,
+   "mean_us": 377.0905247524751
+  },
+  {
+   "kernel": "update_p_kernel grid=[7021, 1, 1]",
+   "category": "vector update",
+   "launches": 99,
+   "total_ms": 37.69255299999999,
+   "mean_us": 380.73285858585854
+  },
+  {
+   "kernel": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#3}::operator()() const::{lambda(int)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#3}::operator()() const::{lambda(int)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>) grid=[379111, 1, 1]",
+   "category": "vector update",
+   "launches": 1,
+   "total_ms": 5.830436,
+   "mean_us": 5830.436
+  },
+  {
+   "kernel": "Memcpy DtoD (Device -> Device)",
+   "category": "vector update",
+   "launches": 6,
+   "total_ms": 1.670679,
+   "mean_us": 278.4465
+  },
+  {
+   "kernel": "sum_kernel grid=[1, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 0.9114269999999999,
+   "mean_us": 4.512014851485148
+  },
+  {
+   "kernel": "residual_kernel grid=[7021, 1, 1]",
+   "category": "vector update",
+   "launches": 2,
+   "total_ms": 0.758493,
+   "mean_us": 379.24649999999997
+  },
+  {
+   "kernel": "Memcpy DtoH (Device -> Pinned)",
+   "category": "readback (DtoH)",
+   "launches": 202,
+   "total_ms": 0.09026899999999997,
+   "mean_us": 0.4468762376237623
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+MiniFE Mini-App, OpenMP Peer Implementation
+Creating OpenMP Thread Pool...
+Counted: 8 threads.
+Running MiniFE Mini-App...
+      creating/filling mesh...0.094739s, total time: 0.094739
+generating matrix structure...4.57456s, total time: 4.6693
+         assembling FE data...14.0677s, total time: 18.737
+      imposing Dirichlet BC...5.45337s, total time: 24.1904
+      imposing Dirichlet BC...3.21319s, total time: 27.4036
+making matrix indices local...0s, total time: 27.4036
+Starting CG solver ... 
+Initial Residual = 193.003
+Iteration = 20   Residual = 0.0523914
+Iteration = 40   Residual = 0.0233367
+Iteration = 60   Residual = 0.0199207
+Iteration = 80   Residual = 0.00879534
+Iteration = 100   Residual = 0.00600415
+Iteration = 120   Residual = 0.0151209
+Iteration = 140   Residual = 0.00266044
+Iteration = 160   Residual = 0.0017452
+Iteration = 180   Residual = 0.00707697
+Iteration = 200   Residual = 0.000731923
+Final Resid Norm: 0.000731923
+verifying solution at ~ (0.5, 0.5, 0.5) ...
+solution matches analytic solution to within 0.06 or better.
+Average time per iteration: 0.0162472

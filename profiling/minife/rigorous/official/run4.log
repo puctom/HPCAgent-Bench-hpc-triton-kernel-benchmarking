@@ -1,0 +1,20 @@
+ OMP_NUM_THREADS=3
+      creating/filling mesh...0.0840628s, total time: 0.0840628
+generating matrix structure...0.679164s, total time: 0.763227
+         assembling FE data...0.184297s, total time: 0.947524
+      imposing Dirichlet BC...0.0201478s, total time: 0.967672
+      imposing Dirichlet BC...0.0109389s, total time: 0.978611
+making matrix indices local...0s, total time: 0.978611
+Starting CG solver ... 
+Initial Residual = 193.003
+Iteration = 20   Residual = 0.0767604
+Iteration = 40   Residual = 0.033792
+Iteration = 60   Residual = 0.317466
+Iteration = 80   Residual = 0.0141614
+Iteration = 100   Residual = 0.0277702
+Iteration = 120   Residual = 0.012309
+Iteration = 140   Residual = 0.00712884
+Iteration = 160   Residual = 0.0249331
+Iteration = 180   Residual = 0.00369432
+Iteration = 200   Residual = 0.00241234
+Final Resid Norm: 0.00241234

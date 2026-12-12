@@ -1,0 +1,45 @@
+Generating SQLite file results/minife_profile/v4_XL.sqlite from results/minife_profile/v4_XL.nsys-rep
+Processing [results/minife_profile/v4_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  ---------  ---------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+     83.4        850276518        103  8255111.8  8257811.0   8216340   8266739      10199.3  spmv_kernel                                                                                         
+      4.3         44142011        101   437049.6   437023.0    429280    441023       1710.2  update_r_kernel                                                                                     
+      4.1         41572415        202   205804.0   206672.0    136320    275807      67917.4  dot_partial_kernel                                                                                  
+      3.7         38061347        101   376845.0   376800.0    374719    379423       1047.4  update_x_kernel                                                                                     
+      3.7         37704517         99   380853.7   380799.0    378303    383711       1127.8  update_p_kernel                                                                                     
+      0.6          5835638          1  5835638.0  5835638.0   5835638   5835638          0.0  void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIterator…
+      0.1           861888        202     4266.8     4320.0      3296      4704        168.3  sum_kernel                                                                                          
+      0.1           756543          2   378271.5   378271.5    378207    378336         91.2  residual_kernel                                                                                     
+
+Processing [results/minife_profile/v4_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls   Avg (ns)    Med (ns)   Min (ns)  Max (ns)  StdDev (ns)          Name         
+ --------  ---------------  ---------  ----------  ----------  --------  --------  -----------  ---------------------
+     94.1        966624973        202   4785272.1   8200338.0      8387   9558213    3670553.7  cudaStreamSynchronize
+      2.7         28051060          1  28051060.0  28051060.0  28051060  28051060          0.0  cuLibraryLoadData    
+      1.1         11763523          1  11763523.0  11763523.0  11763523  11763523          0.0  cudaLaunchKernel     
+      0.9          9345160        810     11537.2     10942.5      8891     37987       3474.3  cuLaunchKernelEx     
+      0.4          3861227          7    551603.9    258370.0    187613   2363629     800267.1  cuModuleLoadData     
+      0.3          2943008          1   2943008.0   2943008.0   2943008   2943008          0.0  cudaHostAlloc        
+      0.3          2572946        208     12369.9     10912.5     10285     43910       4941.8  cudaMemcpyAsync      
+      0.1          1128471          5    225694.2    179091.0    129716    369018     110691.9  cudaMalloc           
+      0.1           855619          1    855619.0    855619.0    855619    855619          0.0  cudaDeviceSynchronize
+      0.0            12599          5      2519.8      1910.0      1244      4395       1378.9  cudaStreamIsCapturing
+      0.0             8677          1      8677.0      8677.0      8677      8677          0.0  cuLibraryGetKernel   
+      0.0             7184          1      7184.0      7184.0      7184      7184          0.0  cuProfilerStart      
+      0.0              538          1       538.0       538.0       538       538          0.0  cuKernelGetName      
+
+Processing [results/minife_profile/v4_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+
+ Time (%)  Total Time (ns)  Count  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)            Operation           
+ --------  ---------------  -----  --------  --------  --------  --------  -----------  ------------------------------
+     94.8          1677534      6  279589.0  296527.5    240736    299552      28228.6  [CUDA memcpy Device-to-Device]
+      5.2            92352    202     457.2     512.0       352      1312        102.4  [CUDA memcpy Device-to-Host]  
+

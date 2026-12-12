@@ -1,0 +1,43 @@
+{
+ "meta": {
+  "preset": "XL",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "nnz": 192100033,
+  "rows": 7189057,
+  "bytes_per_spmv": 2477737772
+ },
+ "results": [
+  {
+   "rows": 4,
+   "warps": 4,
+   "ms": 8.276895999908447,
+   "gbs": 299.3559145877158,
+   "pct_peak": 66.82051664904371,
+   "identical_to_rows4": true
+  },
+  {
+   "rows": 8,
+   "warps": 4,
+   "ms": 8.06115198135376,
+   "gbs": 307.36770349092194,
+   "pct_peak": 68.6088623863665,
+   "identical_to_rows4": true
+  },
+  {
+   "rows": 16,
+   "warps": 4,
+   "ms": 8.044400215148926,
+   "gbs": 308.00777009254375,
+   "pct_peak": 68.7517343956571,
+   "identical_to_rows4": true
+  },
+  {
+   "rows": 32,
+   "warps": 4,
+   "ms": 8.072144031524658,
+   "gbs": 306.9491528302187,
+   "pct_peak": 68.51543589960238,
+   "identical_to_rows4": true
+  }
+ ]
+}
