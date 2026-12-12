@@ -1,0 +1,182 @@
+diff --git a/cuda/src/CudaELLMatrix.hpp b/cuda/src/CudaELLMatrix.hpp
+index f232edb..d1c50bc 100644
+--- a/cuda/src/CudaELLMatrix.hpp
++++ b/cuda/src/CudaELLMatrix.hpp
+@@ -29,6 +29,7 @@
+ // ************************************************************************
+ //@HEADER
+ 
++#include <nvtx3/nvToolsExt.h>
+ #include <cstddef>
+ #include <vector>
+ #include <algorithm>
+@@ -37,7 +38,7 @@
+ #endif
+ #include <CudaUtils.h>
+ #include <thrust/device_vector.h>
+-#include <nvToolsExt.h>
++// (sm120-port: replaced by nvtx3/nvToolsExt.h above)
+ namespace miniFE {
+ 
+ template<typename Scalar,
+diff --git a/cuda/src/CudaUtils.h b/cuda/src/CudaUtils.h
+index 2090d2b..a6c1707 100644
+--- a/cuda/src/CudaUtils.h
++++ b/cuda/src/CudaUtils.h
+@@ -48,7 +48,7 @@ ValueType __compare_and_swap_xor(ValueType val, int mask, int ASCENDING=true) {
+ 
+   convert<ValueType> new_val;
+   new_val.v=val;
+-  new_val.i=__shfl(new_val.i,src);
++  new_val.i=__shfl_sync(0xffffffffu,new_val.i,src);
+ 
+   return (ASCENDING ^ (laneId<src) ^ (val<new_val.v)) ? val : new_val.v;
+ }
+diff --git a/cuda/src/Makefile b/cuda/src/Makefile
+index 917941f..d44cf6b 100644
+--- a/cuda/src/Makefile
++++ b/cuda/src/Makefile
+@@ -23,7 +23,7 @@ CPPFLAGS = -I. -I../utils -I../fem $(MINIFE_TYPES) $(MINIFE_MATRIX_TYPE) -DHAVE_
+ #CPPFLAGS = -I. -I../utils -I../fem $(MINIFE_TYPES) $(MINIFE_MATRIX_TYPE) -DHAVE_MPI -DMPICH_IGNORE_CXX_SEEK -DGPUDIRECT -DMATVEC_OVERLAP #-DMINIFE_DEBUG
+ 
+ LDFLAGS= 
+-LIBS= -l nvToolsExt
++LIBS=
+ 
+ # The MPICH_IGNORE_CXX_SEEK macro is required for some mpich versions,
+ # such as the one on my cygwin machine.
+@@ -35,9 +35,9 @@ LIBS= -l nvToolsExt
+ 
+ #openmpi
+ MPICFLAGS=-I$(MPI_HOME)/include -pthread 
+-MPILDFLAGS=-L$(MPI_HOME)/lib -lmpi -lmpi_cxx -ldl -lm -lrt -lnsl -lutil -lm -ldl
++MPILDFLAGS=-L$(MPI_HOME)/lib -lmpi -lmpi_cxx -ldl -lm -lrt -lutil -lm -ldl
+ 
+-NVCCFLAGS=-lineinfo -gencode=arch=compute_35,code=\"sm_35,compute_35\" #-gencode=arch=compute_20,code=\"sm_20,compute_20\" 
++NVCCFLAGS=-lineinfo -gencode=arch=compute_120,code=\"sm_120,compute_120\"
+ 
+ NVCC=nvcc -Xcompiler -fopenmp 
+ CXX=mpicxx
+diff --git a/cuda/src/SparseMatrix_functions.hpp b/cuda/src/SparseMatrix_functions.hpp
+index d91e61c..0c7eeab 100644
+--- a/cuda/src/SparseMatrix_functions.hpp
++++ b/cuda/src/SparseMatrix_functions.hpp
+@@ -29,6 +29,7 @@
+ // ************************************************************************
+ //@HEADER
+ 
++#include <nvtx3/nvToolsExt.h>
+ #include <cstddef>
+ #include <vector>
+ #include <set>
+diff --git a/cuda/src/Vector_functions.hpp b/cuda/src/Vector_functions.hpp
+index cd80e24..dad57b9 100644
+--- a/cuda/src/Vector_functions.hpp
++++ b/cuda/src/Vector_functions.hpp
+@@ -29,6 +29,7 @@
+ // ************************************************************************
+ //@HEADER
+ 
++#include <nvtx3/nvToolsExt.h>
+ #include <vector>
+ #include <sstream>
+ #include <fstream>
+@@ -191,11 +192,11 @@ __global__ void dot_kernel(const Vector x, const Vector y, typename TypeTraits<t
+   __syncthreads(); if(threadIdx.x<64)   {sum+=red[threadIdx.x+64];  red[threadIdx.x]=sum;} 
+   __syncthreads(); if(threadIdx.x<32)   {sum+=red[threadIdx.x+32];  red[threadIdx.x]=sum;}
+   //the remaining ones don't need syncthreads because they are warp synchronous
+-                   if(threadIdx.x<16)   {sum+=red[threadIdx.x+16];  red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<8)    {sum+=red[threadIdx.x+8];   red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<4)    {sum+=red[threadIdx.x+4];   red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<2)    {sum+=red[threadIdx.x+2];   red[threadIdx.x]=sum;}
+-                   if(threadIdx.x<1)    {sum+=red[threadIdx.x+1];}
++                   __syncwarp(); if(threadIdx.x<16)   {sum+=red[threadIdx.x+16];  red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<8)    {sum+=red[threadIdx.x+8];   red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<4)    {sum+=red[threadIdx.x+4];   red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<2)    {sum+=red[threadIdx.x+2];   red[threadIdx.x]=sum;}
++                   __syncwarp(); if(threadIdx.x<1)    {sum+=red[threadIdx.x+1];}
+ 
+   //save partial dot products
+   if(threadIdx.x==0) d[blockIdx.x]=sum;
+@@ -214,11 +215,11 @@ __global__ void dot_final_reduce_kernel(Scalar *d) {
+   __syncthreads(); if(threadIdx.x<64)   {sum+=red[threadIdx.x+64];  red[threadIdx.x]=sum;} 
+   __syncthreads(); if(threadIdx.x<32)   {sum+=red[threadIdx.x+32];  red[threadIdx.x]=sum;}
+   //the remaining ones don't need syncthreads because they are warp synchronous
+-                   if(threadIdx.x<16)   {sum+=red[threadIdx.x+16];  red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<8)    {sum+=red[threadIdx.x+8];   red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<4)    {sum+=red[threadIdx.x+4];   red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<2)    {sum+=red[threadIdx.x+2];   red[threadIdx.x]=sum;}
+-                   if(threadIdx.x<1)    {sum+=red[threadIdx.x+1];}
++                   __syncwarp(); if(threadIdx.x<16)   {sum+=red[threadIdx.x+16];  red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<8)    {sum+=red[threadIdx.x+8];   red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<4)    {sum+=red[threadIdx.x+4];   red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<2)    {sum+=red[threadIdx.x+2];   red[threadIdx.x]=sum;}
++                   __syncwarp(); if(threadIdx.x<1)    {sum+=red[threadIdx.x+1];}
+ 
+   //save final dot product at the front
+                    if(threadIdx.x==0) d[0]=sum;
+diff --git a/cuda/src/cg_solve.hpp b/cuda/src/cg_solve.hpp
+index 98ffd32..a4b7b37 100644
+--- a/cuda/src/cg_solve.hpp
++++ b/cuda/src/cg_solve.hpp
+@@ -29,6 +29,7 @@
+ // ************************************************************************
+ //@HEADER
+ 
++#include <nvtx3/nvToolsExt.h>
+ #include <cmath>
+ #include <limits>
+ 
+diff --git a/cuda/src/driver.hpp b/cuda/src/driver.hpp
+index d60cc5b..bbbde27 100644
+--- a/cuda/src/driver.hpp
++++ b/cuda/src/driver.hpp
+@@ -29,6 +29,7 @@
+ // ************************************************************************
+ //@HEADER
+ 
++#include <nvtx3/nvToolsExt.h>
+ #include <cstddef>
+ #include <cmath>
+ #include <cstdlib>
+diff --git a/cuda/src/generate_matrix_structure.hpp b/cuda/src/generate_matrix_structure.hpp
+index 4d57791..d2e9a4e 100644
+--- a/cuda/src/generate_matrix_structure.hpp
++++ b/cuda/src/generate_matrix_structure.hpp
+@@ -29,6 +29,7 @@
+ // ************************************************************************
+ //@HEADER
+ 
++#include <nvtx3/nvToolsExt.h>
+ #include <sstream>
+ #include <stdexcept>
+ #include <map>
+diff --git a/cuda/src/make_local_matrix.hpp b/cuda/src/make_local_matrix.hpp
+index 67ee4e2..0132084 100644
+--- a/cuda/src/make_local_matrix.hpp
++++ b/cuda/src/make_local_matrix.hpp
+@@ -29,6 +29,7 @@
+ // ************************************************************************
+ //@HEADER
+ 
++#include <nvtx3/nvToolsExt.h>
+ #include <map>
+ 
+ #ifdef HAVE_MPI
+@@ -145,11 +146,11 @@ void renumberExternalsAndCount(MatrixType A, typename MatrixType::GlobalOrdinalT
+   __syncthreads(); if(threadIdx.x<64)   {sum+=red[threadIdx.x+64];  red[threadIdx.x]=sum;} 
+   __syncthreads(); if(threadIdx.x<32)   {sum+=red[threadIdx.x+32];  red[threadIdx.x]=sum;}
+   //the remaining ones don't need syncthreads because they are warp synchronous
+-                   if(threadIdx.x<16)   {sum+=red[threadIdx.x+16];  red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<8)    {sum+=red[threadIdx.x+8];   red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<4)    {sum+=red[threadIdx.x+4];   red[threadIdx.x]=sum;}  
+-                   if(threadIdx.x<2)    {sum+=red[threadIdx.x+2];   red[threadIdx.x]=sum;}
+-                   if(threadIdx.x<1)    {sum+=red[threadIdx.x+1];}
++                   __syncwarp(); if(threadIdx.x<16)   {sum+=red[threadIdx.x+16];  red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<8)    {sum+=red[threadIdx.x+8];   red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<4)    {sum+=red[threadIdx.x+4];   red[threadIdx.x]=sum;}  
++                   __syncwarp(); if(threadIdx.x<2)    {sum+=red[threadIdx.x+2];   red[threadIdx.x]=sum;}
++                   __syncwarp(); if(threadIdx.x<1)    {sum+=red[threadIdx.x+1];}
+ 
+ 
+   if(threadIdx.x==0)
