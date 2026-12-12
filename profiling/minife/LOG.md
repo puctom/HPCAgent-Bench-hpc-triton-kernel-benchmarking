@@ -73,7 +73,8 @@ CG (max 100 iterations each, tol 1e-10). Baseline: Numba, one AMD EPYC 9654 sock
 
 ## Restart from a readable baseline (2026-12-02)
 
-v0_naive, v1_upstream_spmv_dot and v2_csr_adaptive_spmv moved to `minife/old/` (still selectable by name). The
+v0_naive, v1_upstream_spmv_dot and v2_csr_adaptive_spmv moved to `minife/old/` (still selectable by name at the time; today none of the `old/` variants is in
+`VERSIONS`, and of their code only `old/minife_triton_v7b_csr_stream_spmv.py` is kept in the repo). The
 optimization restarts from `v0`, the same naive algorithm written readably. The first readable baseline (now
 `old/v0_old`) used the Triton tutorial's 1024-element programs on 128 threads (8 elements per thread) in the
 elementwise kernels and the dot; `v0` and every version up to v2b use ONE element per thread there, and several

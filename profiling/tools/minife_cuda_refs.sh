@@ -23,7 +23,9 @@ build() {
   local dir=$1 here=$PWD/profiling/tools/minife_refs
   mkdir -p "$dir" && cd "$dir" || return 1
   [[ -d miniFE ]] || git clone https://github.com/Mantevo/miniFE.git || return 1
-  git -C miniFE checkout -q c79e0f7 && git -C miniFE apply "$here/miniFE_sm120.patch" || return 1
+  # back to the pinned, unpatched tree (drops an earlier build's patch, src_nompi copy and objects), so build can rerun
+  git -C miniFE checkout -q -f c79e0f7 && git -C miniFE clean -q -f -d -x || return 1
+  git -C miniFE apply "$here/miniFE_sm120.patch" || return 1
   cp -r miniFE/cuda/src miniFE/cuda/src_nompi && (cd miniFE && patch -p1 < "$here/miniFE_nompi_Makefile.patch") || return 1
   make -C miniFE/cuda/src_nompi || return 1
   [[ -d HeCBench ]] || git clone --filter=blob:none https://github.com/zjin-lcf/HeCBench.git || return 1

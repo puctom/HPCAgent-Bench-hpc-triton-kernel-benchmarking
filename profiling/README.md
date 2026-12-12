@@ -13,7 +13,7 @@ run on one AMD EPYC 9654 socket (`cpu-numba` in `canon.db`). All times are fp64.
 |---|---|
 | `canon.db` | Every Triton time: the CLI's validated runs (`triton-<version>`, 1 warm-up + 20 timed calls each) and the Numba baseline (`cpu-numba`) |
 | `tools/` | The scripts below. Named by what they do; each takes its inputs from `RUNS` or arguments, so it runs the same in a GPU job or by hand |
-| `<kernel>/logs/` | Raw CLI output of every benchmark run; header: date, commit, node, GPU, CPU |
+| `<kernel>/logs/` | Raw CLI output of every benchmark run; header: date, commit, node, GPU, CPU (new runs also: SHA-256 of the version file) |
 | `<kernel>/profiles/` | Per version and preset: torch.profiler breakdown (`.json`, `.md`), Nsight Systems and Nsight Compute text summaries (`.nsys.txt`, `.ncu.txt`); library references (`ref_*`) |
 | `<kernel>/roofline/` | Nsight Compute counters of every kernel of one call (`.csv`) |
 | `<kernel>/LOG.md` | Lab notebook: per version the profile finding, the change and the result, including what did not work |
@@ -61,6 +61,11 @@ the harness); inputs are fresh copies before each call, made outside the timed r
 The dropped variant v7b (CSR-stream SpMV, 1486 ms) is kept in the kernel folder's `old/` with its log and profile here; it was
 measured while it was listed in `minife_triton.py`'s `VERSIONS`. To rerun it, move it back next to the wrapper and add
 it to `VERSIONS`.
+
+Which code a time belongs to: each `canon.db` row and log is named after its version, and each version is one file
+that was not edited after it was benchmarked. The logs in this folder predate the file hash in `bench.sh`, and most say
+`(+uncommitted changes)`, because the version files were committed only after the measurements; the harness's own
+ledger fingerprints only the `<kernel>_triton.py` wrapper, not the version it loaded.
 
 The 2026-12-02 rigorous job ran the first pass over all versions before the repeats; `rigorous.sh` runs an entry's
 repeats one after another. The numbers come from separate processes either way.

@@ -16,10 +16,10 @@
 # A failing pass is reported and the next one still runs. <passes> is a '+'-joined subset of torch+nsys+ncu
 # (default all three); <warmup> is the torch pass's warm-up calls (default 1; 0 is enough when a smaller preset
 # of the same version ran first in the job, as Triton's disk cache then holds the compiled kernels). Expensive
-# entries (naive sgs_pcg at XL: ~15 min per call) use e.g. "sgs_pcg:v0_naive:XL:torch:0" = one call in total.
+# entries (naive minife at XL: ~15 s per call) use e.g. "minife:v0:XL:torch:0" = one call in total.
 #
 # Usage, from the repo root, as ONE job (ask before submitting, see working rules):
-#   RUNS="minife:v0_naive:M minife:v0_naive:XL" srun -A dphpc --gpus 5060ti:1 -t <min> bash profiling/tools/profile.sh
+#   RUNS="minife:v8:M minife:v8:XL sptrsv_level:v5_vector_row:XL" srun -A dphpc --gpus 5060ti:1 -t <min> bash profiling/tools/profile.sh
 #
 # The body is one function called on the last line, so bash parses the whole file before running it.
 set -uo pipefail
