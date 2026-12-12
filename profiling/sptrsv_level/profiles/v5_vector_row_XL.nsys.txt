@@ -1,0 +1,31 @@
+Generating SQLite file results/sptrsv_level_profile/v5_vector_row_XL.sqlite from results/sptrsv_level_profile/v5_vector_row_XL.nsys-rep
+Processing [results/sptrsv_level_profile/v5_vector_row_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  ---------  ---------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+     99.9          5228469          1  5228469.0  5228469.0   5228469   5228469          0.0  sptrsv_vector_row_kernel                                                                            
+      0.1             6880          1     6880.0     6880.0      6880      6880          0.0  void at::native::vectorized_elementwise_kernel<(int)2, at::native::FillFunctor<long>, std::array<ch…
+      0.0              928          1      928.0      928.0       928       928          0.0  void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<int>, std::array<cha…
+
+Processing [results/sptrsv_level_profile/v5_vector_row_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls   Avg (ns)    Med (ns)   Min (ns)  Max (ns)  StdDev (ns)          Name         
+ --------  ---------------  ---------  ----------  ----------  --------  --------  -----------  ---------------------
+     47.9         12177785          1  12177785.0  12177785.0  12177785  12177785          0.0  cuLibraryLoadData    
+     29.6          7520202          2   3760101.0   3760101.0     48468   7471734    5249041.7  cudaLaunchKernel     
+     20.0          5086658          1   5086658.0   5086658.0   5086658   5086658          0.0  cudaDeviceSynchronize
+      1.2           303049          1    303049.0    303049.0    303049    303049          0.0  cuModuleLoadData     
+      0.8           214646          1    214646.0    214646.0    214646    214646          0.0  cudaMalloc           
+      0.3            81289          1     81289.0     81289.0     81289     81289          0.0  cuLaunchKernelEx     
+      0.0            10587          1     10587.0     10587.0     10587     10587          0.0  cuProfilerStart      
+      0.0             3315          1      3315.0      3315.0      3315      3315          0.0  cudaStreamIsCapturing
+      0.0             2637          2      1318.5      1318.5      1165      1472        217.1  cuLibraryGetKernel   
+      0.0             1177          2       588.5       588.5       570       607         26.2  cuKernelGetName      
+
+Processing [results/sptrsv_level_profile/v5_vector_row_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+SKIPPED: results/sptrsv_level_profile/v5_vector_row_XL.sqlite does not contain GPU memory data.
+

@@ -1,0 +1,3163 @@
+{
+ "meta": {
+  "kernel": "sptrsv_level",
+  "version": "v1_skip_empty",
+  "preset": "XL",
+  "dtype": "float64",
+  "date": "2026-12-10T18:03:14",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "commit": "bf3895a2f (+uncommitted)",
+  "size": {
+   "rows": 914898,
+   "nnz": 28191660,
+   "ptr_bytes": 8,
+   "idx_bytes": 8,
+   "val_bytes": 8,
+   "dot_arrays": 2.0
+  },
+  "torch": "2.14.1+cu132",
+  "triton": "3.8.0"
+ },
+ "warmup_ms": [
+  1996.4093017578125
+ ],
+ "timed_ms": [],
+ "median_ms": NaN,
+ "profiled": {
+  "wall_ms": 140.99530037492514,
+  "busy_ms": 37.550306640625,
+  "host": {
+   "launches": 2375,
+   "syncs": 6
+  },
+  "host_breakdown": {
+   "groups": {
+    "waiting for the GPU": 0.015974,
+    "Triton kernel launch": 123.55191,
+    "torch ops (alloc / copy)": 8.132842000000002,
+    "Python + profiler": 9.294574374925133
+   },
+   "functions": {
+    "sptrsv_level": {
+     "calls": 1,
+     "inclusive_ms": 140.665841
+    },
+    "nonempty_level_bounds": {
+     "calls": 1,
+     "inclusive_ms": 7.165762000000001
+    },
+    "device_array": {
+     "calls": 7,
+     "inclusive_ms": 0.200024
+    }
+   }
+  }
+ },
+ "categories": {
+  "SpTRSV": 37.50652799999998,
+  "vector update": 0.025567999999999997,
+  "other": 0.009727000000000001,
+  "readback (DtoH)": 0.00544,
+  "dot": 0.00304
+ },
+ "bandwidth": {
+  "dot": {
+   "ops": 1,
+   "gbs": 4815.252631578947
+  },
+  "SpTRSV": {
+   "ops": 1,
+   "gbs": 12.806925343769494
+  }
+ },
+ "kernels": [
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[547, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 18,
+   "total_ms": 0.385985,
+   "mean_us": 21.44361111111111
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[616, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.34236599999999995,
+   "mean_us": 22.824399999999994
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[465, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 18,
+   "total_ms": 0.329374,
+   "mean_us": 18.298555555555556
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[268, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 27,
+   "total_ms": 0.32355,
+   "mean_us": 11.983333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[546, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.31906900000000005,
+   "mean_us": 21.271266666666673
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[528, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.310943,
+   "mean_us": 20.729533333333336
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[506, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.3030070000000001,
+   "mean_us": 20.20046666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[496, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.300861,
+   "mean_us": 20.057399999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[507, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.296956,
+   "mean_us": 19.79706666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[491, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.29225399999999996,
+   "mean_us": 19.4836
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[477, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.27948799999999996,
+   "mean_us": 18.63253333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[538, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.25273700000000004,
+   "mean_us": 21.06141666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[542, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.251068,
+   "mean_us": 20.922333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[531, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.250557,
+   "mean_us": 20.879749999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[503, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.240894,
+   "mean_us": 20.0745
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[505, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.23903499999999997,
+   "mean_us": 19.919583333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[516, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.23682899999999998,
+   "mean_us": 19.73575
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[718, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.22480100000000003,
+   "mean_us": 24.97788888888889
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[479, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.22339099999999998,
+   "mean_us": 18.615916666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[471, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.220381,
+   "mean_us": 18.365083333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[273, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 18,
+   "total_ms": 0.216894,
+   "mean_us": 12.049666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[620, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.207071,
+   "mean_us": 23.00788888888889
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[613, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.205567,
+   "mean_us": 22.840777777777777
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[611, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.20387099999999997,
+   "mean_us": 22.65233333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[603, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.20150300000000002,
+   "mean_us": 22.389222222222223
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[601, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.201183,
+   "mean_us": 22.353666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[453, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.19961699999999996,
+   "mean_us": 16.634749999999997
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[587, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.19785399999999997,
+   "mean_us": 21.983777777777775
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[576, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.19682799999999998,
+   "mean_us": 21.869777777777774
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[570, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.19372900000000004,
+   "mean_us": 21.52544444444445
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[533, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.190174,
+   "mean_us": 21.130444444444446
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[10, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 18,
+   "total_ms": 0.187458,
+   "mean_us": 10.414333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[494, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.18313400000000002,
+   "mean_us": 20.348222222222223
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[271, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.18086200000000002,
+   "mean_us": 12.057466666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[265, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.180543,
+   "mean_us": 12.036200000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[510, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.18019100000000002,
+   "mean_us": 20.021222222222224
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[504, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.17945499999999998,
+   "mean_us": 19.939444444444444
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[274, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.17878599999999997,
+   "mean_us": 11.919066666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[500, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.17753300000000002,
+   "mean_us": 19.72588888888889
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[482, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.17555,
+   "mean_us": 19.505555555555556
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[473, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.169152,
+   "mean_us": 18.794666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[468, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.16659,
+   "mean_us": 18.509999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[87, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 15,
+   "total_ms": 0.16169600000000003,
+   "mean_us": 10.779733333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[469, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.160895,
+   "mean_us": 17.877222222222223
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[458, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.160221,
+   "mean_us": 17.802333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[460, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.15971000000000002,
+   "mean_us": 17.745555555555555
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[524, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.157632,
+   "mean_us": 17.514666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[452, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.15455800000000003,
+   "mean_us": 17.173111111111112
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[726, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.150175,
+   "mean_us": 25.02916666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[449, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.149375,
+   "mean_us": 16.59722222222222
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[701, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.14841600000000002,
+   "mean_us": 24.736000000000004
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[712, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.148031,
+   "mean_us": 24.671833333333336
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[301, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.147869,
+   "mean_us": 12.322416666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[267, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.14499099999999998,
+   "mean_us": 12.082583333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[289, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.144959,
+   "mean_us": 12.079916666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[277, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.14377500000000004,
+   "mean_us": 11.981250000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[446, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.14371199999999998,
+   "mean_us": 15.967999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[261, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.14319900000000002,
+   "mean_us": 11.933250000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[263, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.14316800000000002,
+   "mean_us": 11.930666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[269, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.142337,
+   "mean_us": 11.861416666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[439, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.141375,
+   "mean_us": 15.708333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[632, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13945500000000002,
+   "mean_us": 23.242500000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[609, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13843200000000003,
+   "mean_us": 23.072000000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[631, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13810999999999998,
+   "mean_us": 23.01833333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[628, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13785499999999998,
+   "mean_us": 22.97583333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[606, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13769599999999999,
+   "mean_us": 22.949333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[605, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13555099999999998,
+   "mean_us": 22.59183333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[612, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.134975,
+   "mean_us": 22.495833333333337
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[596, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.134847,
+   "mean_us": 22.474500000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[599, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.134368,
+   "mean_us": 22.394666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[581, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13427099999999997,
+   "mean_us": 22.3785
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[164, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.133408,
+   "mean_us": 11.117333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[593, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.13263899999999998,
+   "mean_us": 22.106499999999997
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[410, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.13177699999999998,
+   "mean_us": 14.641888888888888
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[436, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.131135,
+   "mean_us": 14.570555555555554
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[577, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.130911,
+   "mean_us": 21.8185
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[110, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 12,
+   "total_ms": 0.13030499999999998,
+   "mean_us": 10.858749999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[572, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.130207,
+   "mean_us": 21.701166666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[575, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.130143,
+   "mean_us": 21.6905
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[556, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.12959800000000002,
+   "mean_us": 21.599666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[427, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.129504,
+   "mean_us": 14.389333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[551, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.12876700000000002,
+   "mean_us": 21.46116666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[567, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.128736,
+   "mean_us": 21.456
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[550, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.127934,
+   "mean_us": 21.322333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[418, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.127743,
+   "mean_us": 14.193666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[557, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.127167,
+   "mean_us": 21.1945
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[562, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.12579200000000001,
+   "mean_us": 20.965333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[537, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.12566300000000002,
+   "mean_us": 20.943833333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[532, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.12486300000000002,
+   "mean_us": 20.8105
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[408, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.124319,
+   "mean_us": 13.813222222222223
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[521, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.123905,
+   "mean_us": 20.650833333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[515, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.12156700000000002,
+   "mean_us": 20.26116666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[405, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.12147100000000001,
+   "mean_us": 13.496777777777778
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[497, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.121215,
+   "mean_us": 20.2025
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[520, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.120928,
+   "mean_us": 20.154666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[490, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.120736,
+   "mean_us": 20.122666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[514, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.120608,
+   "mean_us": 20.101333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[371, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.120383,
+   "mean_us": 13.37588888888889
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[489, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.11993400000000001,
+   "mean_us": 19.989
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[5991, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.119007,
+   "mean_us": 39.669000000000004
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[513, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.118558,
+   "mean_us": 19.759666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[495, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.118271,
+   "mean_us": 19.711833333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[488, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.11779099999999999,
+   "mean_us": 19.631833333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[499, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.11728,
+   "mean_us": 19.546666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[415, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.116352,
+   "mean_us": 12.928
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[483, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.11606399999999997,
+   "mean_us": 19.343999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[475, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.11350299999999999,
+   "mean_us": 18.917166666666663
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[318, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.11340699999999998,
+   "mean_us": 12.600777777777775
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[341, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.11324799999999999,
+   "mean_us": 12.58311111111111
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[481, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.11311899999999998,
+   "mean_us": 18.853166666666663
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[319, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.11276699999999999,
+   "mean_us": 12.529666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[325, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.11260799999999999,
+   "mean_us": 12.511999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[476, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.11254399999999999,
+   "mean_us": 18.75733333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[313, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.112288,
+   "mean_us": 12.476444444444445
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[307, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.112157,
+   "mean_us": 12.46188888888889
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[339, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.11148599999999997,
+   "mean_us": 12.38733333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[324, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.11116799999999999,
+   "mean_us": 12.351999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[317, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.110464,
+   "mean_us": 12.273777777777779
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[295, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.109824,
+   "mean_us": 12.202666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[299, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.109535,
+   "mean_us": 12.170555555555556
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[470, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.10924700000000001,
+   "mean_us": 18.207833333333337
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[466, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.10896,
+   "mean_us": 18.16
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[280, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.10825499999999999,
+   "mean_us": 12.028333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[281, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.10819100000000001,
+   "mean_us": 12.021222222222223
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[456, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.107872,
+   "mean_us": 17.978666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[272, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.10723,
+   "mean_us": 11.914444444444445
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[254, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.10611299999999999,
+   "mean_us": 11.790333333333331
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[454, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.10598400000000001,
+   "mean_us": 17.664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[467, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.103137,
+   "mean_us": 17.1895
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[461, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.10297600000000001,
+   "mean_us": 17.16266666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[448, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.101472,
+   "mean_us": 16.912000000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[167, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.099711,
+   "mean_us": 11.079
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[156, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.098878,
+   "mean_us": 10.986444444444444
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[119, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.098273,
+   "mean_us": 10.919222222222222
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[96, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.098045,
+   "mean_us": 10.893888888888888
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[107, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.09718399999999999,
+   "mean_us": 10.798222222222222
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[100, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.097024,
+   "mean_us": 10.780444444444445
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[443, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.094976,
+   "mean_us": 15.829333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[11, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 9,
+   "total_ms": 0.093952,
+   "mean_us": 10.43911111111111
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[440, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.093535,
+   "mean_us": 15.589166666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[442, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.090046,
+   "mean_us": 15.007666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[413, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.085631,
+   "mean_us": 14.271833333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[434, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.085152,
+   "mean_us": 14.192
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[422, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.085149,
+   "mean_us": 14.1915
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[431, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.08489400000000001,
+   "mean_us": 14.149000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[414, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.084512,
+   "mean_us": 14.085333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[419, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.08447800000000001,
+   "mean_us": 14.079666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[430, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.08422299999999999,
+   "mean_us": 14.037166666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[423, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.083583,
+   "mean_us": 13.9305
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[389, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.083232,
+   "mean_us": 13.872
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[420, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.08300700000000001,
+   "mean_us": 13.8345
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[384, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.081247,
+   "mean_us": 13.541166666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[376, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.08083199999999999,
+   "mean_us": 13.472
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[392, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07951899999999999,
+   "mean_us": 13.253166666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[328, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07772699999999999,
+   "mean_us": 12.954499999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[380, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.077694,
+   "mean_us": 12.949
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[355, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.077535,
+   "mean_us": 12.922500000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[370, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.076959,
+   "mean_us": 12.826500000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[331, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.075998,
+   "mean_us": 12.666333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[731, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.075711,
+   "mean_us": 25.237
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[737, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.075584,
+   "mean_us": 25.194666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[715, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.075517,
+   "mean_us": 25.17233333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[727, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07510400000000002,
+   "mean_us": 25.03466666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[733, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.075072,
+   "mean_us": 25.024
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[708, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.075008,
+   "mean_us": 25.00266666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[305, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.074945,
+   "mean_us": 12.490833333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[725, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.074912,
+   "mean_us": 24.97066666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[719, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07481499999999999,
+   "mean_us": 24.938333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[704, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.074494,
+   "mean_us": 24.831333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[320, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.074463,
+   "mean_us": 12.4105
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[713, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.074431,
+   "mean_us": 24.810333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[312, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.074367,
+   "mean_us": 12.3945
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[303, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07430400000000001,
+   "mean_us": 12.384
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[688, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07420600000000001,
+   "mean_us": 24.735333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[290, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.074113,
+   "mean_us": 12.352166666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[287, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.074082,
+   "mean_us": 12.347
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[256, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07379300000000001,
+   "mean_us": 12.298833333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[296, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07366400000000001,
+   "mean_us": 12.277333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[692, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07337600000000001,
+   "mean_us": 24.45866666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[679, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.073184,
+   "mean_us": 24.394666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[292, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07315100000000001,
+   "mean_us": 12.191833333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[284, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.072831,
+   "mean_us": 12.1385
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[675, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.072831,
+   "mean_us": 24.277
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[294, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07270599999999999,
+   "mean_us": 12.117666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[286, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07270399999999999,
+   "mean_us": 12.117333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[667, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07263900000000001,
+   "mean_us": 24.213000000000005
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[687, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07251200000000001,
+   "mean_us": 24.170666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[283, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.072448,
+   "mean_us": 12.074666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[362, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.072415,
+   "mean_us": 12.069166666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[279, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07225799999999999,
+   "mean_us": 12.043
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[282, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.072255,
+   "mean_us": 12.042499999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[653, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.072191,
+   "mean_us": 24.063666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[654, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.071808,
+   "mean_us": 23.935999999999996
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[264, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07171199999999998,
+   "mean_us": 11.951999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[275, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.07161400000000001,
+   "mean_us": 11.935666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[669, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07126299999999999,
+   "mean_us": 23.75433333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[278, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.071232,
+   "mean_us": 11.872
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[645, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.071232,
+   "mean_us": 23.744
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[676, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07123099999999999,
+   "mean_us": 23.743666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[270, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.071199,
+   "mean_us": 11.8665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[262, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.071008,
+   "mean_us": 11.834666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[639, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07084700000000001,
+   "mean_us": 23.61566666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[647, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.07059100000000001,
+   "mean_us": 23.530333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[656, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06982300000000001,
+   "mean_us": 23.274333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[637, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.069696,
+   "mean_us": 23.232
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[641, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06947199999999999,
+   "mean_us": 23.15733333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[236, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06947199999999999,
+   "mean_us": 11.578666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[244, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.069088,
+   "mean_us": 11.514666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[619, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.068991,
+   "mean_us": 22.997
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[615, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.068928,
+   "mean_us": 22.976
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[622, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06889500000000001,
+   "mean_us": 22.965000000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[618, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06864,
+   "mean_us": 22.88
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[604, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.068607,
+   "mean_us": 22.869
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[610, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06835200000000001,
+   "mean_us": 22.784000000000002
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[600, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.068256,
+   "mean_us": 22.752
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[626, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.068128,
+   "mean_us": 22.709333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[597, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06809599999999999,
+   "mean_us": 22.698666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[623, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06803100000000001,
+   "mean_us": 22.677000000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[614, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06803100000000001,
+   "mean_us": 22.677000000000003
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[160, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.067583,
+   "mean_us": 11.263833333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[607, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06752,
+   "mean_us": 22.506666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[166, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.067263,
+   "mean_us": 11.210500000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[583, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06675199999999999,
+   "mean_us": 22.250666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[159, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06675199999999999,
+   "mean_us": 11.125333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[591, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.066559,
+   "mean_us": 22.186333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[161, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06652799999999999,
+   "mean_us": 11.088
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[579, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.066272,
+   "mean_us": 22.090666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[117, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06585600000000001,
+   "mean_us": 10.976
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[113, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.065825,
+   "mean_us": 10.970833333333331
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[573, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.065792,
+   "mean_us": 21.930666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[580, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.065791,
+   "mean_us": 21.930333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[99, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06572599999999999,
+   "mean_us": 10.954333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[571, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.065664,
+   "mean_us": 21.888
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[592, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.065536,
+   "mean_us": 21.845333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[539, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.065472,
+   "mean_us": 21.824
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[566, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.065471,
+   "mean_us": 21.823666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[114, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.065375,
+   "mean_us": 10.895833333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[116, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06537400000000002,
+   "mean_us": 10.895666666666669
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[554, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06518399999999999,
+   "mean_us": 21.727999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[115, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.065119,
+   "mean_us": 10.853166666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[109, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.065056,
+   "mean_us": 10.842666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[555, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06496,
+   "mean_us": 21.653333333333336
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[84, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.064927,
+   "mean_us": 10.821166666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[105, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.0648,
+   "mean_us": 10.799999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[98, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06476900000000001,
+   "mean_us": 10.794833333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[94, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.064509,
+   "mean_us": 10.7515
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[73, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.064417,
+   "mean_us": 10.736166666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[54, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06435300000000001,
+   "mean_us": 10.725500000000002
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[101, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.064288,
+   "mean_us": 10.714666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[17, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.063935,
+   "mean_us": 10.655833333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[548, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.063903,
+   "mean_us": 21.301000000000002
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[574, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.063839,
+   "mean_us": 21.279666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[45, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06374300000000001,
+   "mean_us": 10.623833333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[23, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06368,
+   "mean_us": 10.613333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[553, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.063679,
+   "mean_us": 21.226333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[545, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06355200000000001,
+   "mean_us": 21.184
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[540, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06352000000000001,
+   "mean_us": 21.173333333333336
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[563, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06342300000000001,
+   "mean_us": 21.141000000000002
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[20, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.063328,
+   "mean_us": 10.554666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[543, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.063264,
+   "mean_us": 21.088
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[14, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.063073,
+   "mean_us": 10.512166666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[560, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.062976,
+   "mean_us": 20.992
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[549, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.062943,
+   "mean_us": 20.980999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[13, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.06288,
+   "mean_us": 10.48
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[535, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.062592,
+   "mean_us": 20.864
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[25, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.062495,
+   "mean_us": 10.415833333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[527, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.062337000000000004,
+   "mean_us": 20.779
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[534, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.062336,
+   "mean_us": 20.77866666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[541, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.062272,
+   "mean_us": 20.75733333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[530, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.06220699999999999,
+   "mean_us": 20.735666666666663
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[522, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.061568,
+   "mean_us": 20.522666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[525, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.061568,
+   "mean_us": 20.522666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[526, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.061568,
+   "mean_us": 20.522666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[517, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.061407,
+   "mean_us": 20.469
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[487, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.061343,
+   "mean_us": 20.447666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[508, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.061183999999999995,
+   "mean_us": 20.394666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[8, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 6,
+   "total_ms": 0.060414999999999996,
+   "mean_us": 10.069166666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[519, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.059423000000000004,
+   "mean_us": 19.807666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[498, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.059198999999999995,
+   "mean_us": 19.733
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[501, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.05900699999999999,
+   "mean_us": 19.668999999999997
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[478, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.058655,
+   "mean_us": 19.551666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[509, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.058559999999999994,
+   "mean_us": 19.52
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[493, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.057824,
+   "mean_us": 19.274666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[511, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.057760000000000006,
+   "mean_us": 19.253333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[474, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.057567,
+   "mean_us": 19.189
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[485, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.057311999999999995,
+   "mean_us": 19.104
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[480, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.057215,
+   "mean_us": 19.07166666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[486, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.056287,
+   "mean_us": 18.762333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[472, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.054144,
+   "mean_us": 18.048
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[459, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.052416,
+   "mean_us": 17.471999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[464, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.052415,
+   "mean_us": 17.471666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[463, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.050111,
+   "mean_us": 16.703666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[1823, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.050016,
+   "mean_us": 16.672
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[457, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.049856000000000004,
+   "mean_us": 16.618666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[455, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.048831000000000006,
+   "mean_us": 16.277
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[447, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.046911,
+   "mean_us": 15.637
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[437, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.046816,
+   "mean_us": 15.605333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[425, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.044191,
+   "mean_us": 14.730333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[406, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.044,
+   "mean_us": 14.666666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[424, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.043616,
+   "mean_us": 14.538666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[416, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.04339199999999999,
+   "mean_us": 14.463999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[432, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.043232,
+   "mean_us": 14.410666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[412, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.042912,
+   "mean_us": 14.304
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[402, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.042526,
+   "mean_us": 14.175333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[429, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.042432000000000004,
+   "mean_us": 14.144
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[433, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.042239,
+   "mean_us": 14.079666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[438, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.042207,
+   "mean_us": 14.069
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[400, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.041887999999999995,
+   "mean_us": 13.962666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[409, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.041792,
+   "mean_us": 13.930666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[390, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.041631999999999995,
+   "mean_us": 13.877333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[396, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.041439,
+   "mean_us": 13.813
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[388, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.041246000000000005,
+   "mean_us": 13.748666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[398, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.04115099999999999,
+   "mean_us": 13.716999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[393, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.04096,
+   "mean_us": 13.653333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[407, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040894999999999994,
+   "mean_us": 13.631666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[365, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040832,
+   "mean_us": 13.610666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[1211, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040768,
+   "mean_us": 13.589333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[391, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040768,
+   "mean_us": 13.589333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[385, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.04064,
+   "mean_us": 13.546666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[373, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040319,
+   "mean_us": 13.439666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[333, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040286999999999996,
+   "mean_us": 13.429
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[397, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040096,
+   "mean_us": 13.365333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[366, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.040033,
+   "mean_us": 13.344333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[354, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.04,
+   "mean_us": 13.333333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[382, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039776000000000006,
+   "mean_us": 13.258666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[363, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039742999999999994,
+   "mean_us": 13.247666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[368, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039712000000000004,
+   "mean_us": 13.237333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[348, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039679,
+   "mean_us": 13.226333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[441, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039615,
+   "mean_us": 13.204999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[352, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039456000000000005,
+   "mean_us": 13.152000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[334, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039327,
+   "mean_us": 13.109
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[338, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.039231999999999996,
+   "mean_us": 13.077333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[351, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03904,
+   "mean_us": 13.013333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[330, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038752,
+   "mean_us": 12.917333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[378, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038751999999999995,
+   "mean_us": 12.917333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[337, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038751,
+   "mean_us": 12.917
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[336, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038591,
+   "mean_us": 12.863666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[356, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038367000000000005,
+   "mean_us": 12.789000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[335, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038367,
+   "mean_us": 12.789
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[358, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038304000000000005,
+   "mean_us": 12.768
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[308, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038047,
+   "mean_us": 12.682333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[344, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.038015,
+   "mean_us": 12.671666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[314, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.037823,
+   "mean_us": 12.607666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[326, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.037727000000000004,
+   "mean_us": 12.575666666666669
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[316, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.037536,
+   "mean_us": 12.512
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[310, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.037407,
+   "mean_us": 12.469000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[315, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03728,
+   "mean_us": 12.426666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[306, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.037216,
+   "mean_us": 12.405333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[293, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.037152000000000004,
+   "mean_us": 12.384
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[291, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.037056,
+   "mean_us": 12.351999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[302, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.036992000000000004,
+   "mean_us": 12.330666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[323, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03696,
+   "mean_us": 12.32
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[300, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.036801,
+   "mean_us": 12.267000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[311, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.036799,
+   "mean_us": 12.266333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[374, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.036736000000000005,
+   "mean_us": 12.245333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[309, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03667100000000001,
+   "mean_us": 12.223666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[285, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.036479,
+   "mean_us": 12.159666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[288, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.035998999999999996,
+   "mean_us": 11.999666666666664
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[258, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.035872,
+   "mean_us": 11.957333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[257, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.035648,
+   "mean_us": 11.882666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[276, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.035648,
+   "mean_us": 11.882666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[357, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.035552999999999994,
+   "mean_us": 11.850999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[245, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.035167000000000004,
+   "mean_us": 11.722333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[255, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.035072000000000006,
+   "mean_us": 11.690666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[234, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034817,
+   "mean_us": 11.605666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[232, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034656,
+   "mean_us": 11.552
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[191, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034430999999999996,
+   "mean_us": 11.476999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[202, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034367999999999996,
+   "mean_us": 11.455999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[188, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034367999999999996,
+   "mean_us": 11.455999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[224, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034336,
+   "mean_us": 11.445333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[213, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034304,
+   "mean_us": 11.434666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[227, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.034207999999999995,
+   "mean_us": 11.402666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[203, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03408,
+   "mean_us": 11.36
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[218, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033888999999999996,
+   "mean_us": 11.296333333333331
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[183, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033887,
+   "mean_us": 11.295666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[179, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033824,
+   "mean_us": 11.274666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[169, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033695,
+   "mean_us": 11.231666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[163, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033632,
+   "mean_us": 11.210666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[175, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033599000000000004,
+   "mean_us": 11.199666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[171, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033599000000000004,
+   "mean_us": 11.199666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[165, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033248999999999994,
+   "mean_us": 11.082999999999998
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[80, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033216,
+   "mean_us": 11.072000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[151, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033152,
+   "mean_us": 11.050666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[140, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03315099999999999,
+   "mean_us": 11.050333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[162, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033024,
+   "mean_us": 11.008000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[39, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.033023,
+   "mean_us": 11.007666666666665
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[124, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032991,
+   "mean_us": 10.997
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[145, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03296,
+   "mean_us": 10.986666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[120, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03296,
+   "mean_us": 10.986666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[158, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032929,
+   "mean_us": 10.976333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[154, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032862999999999996,
+   "mean_us": 10.954333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[93, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032862999999999996,
+   "mean_us": 10.954333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[86, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032832,
+   "mean_us": 10.944
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[65, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032799,
+   "mean_us": 10.933
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[149, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032768,
+   "mean_us": 10.922666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[89, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032608000000000005,
+   "mean_us": 10.869333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[69, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032607,
+   "mean_us": 10.869
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[88, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032576,
+   "mean_us": 10.858666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[118, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032575,
+   "mean_us": 10.858333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[129, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032544,
+   "mean_us": 10.847999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[62, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032512,
+   "mean_us": 10.837333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[125, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032481,
+   "mean_us": 10.827
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[81, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032448,
+   "mean_us": 10.816
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[123, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032382999999999995,
+   "mean_us": 10.794333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[85, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032351,
+   "mean_us": 10.783666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[90, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.03232,
+   "mean_us": 10.773333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[102, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032319,
+   "mean_us": 10.773000000000001
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[91, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032286999999999996,
+   "mean_us": 10.762333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[92, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032286999999999996,
+   "mean_us": 10.762333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[112, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032256,
+   "mean_us": 10.752
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[18, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032224,
+   "mean_us": 10.741333333333335
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[36, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032223,
+   "mean_us": 10.741
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[95, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032191000000000004,
+   "mean_us": 10.730333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[49, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032128,
+   "mean_us": 10.709333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[75, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032095,
+   "mean_us": 10.698333333333332
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[26, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.032,
+   "mean_us": 10.666666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[61, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031936,
+   "mean_us": 10.645333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[47, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031872,
+   "mean_us": 10.624
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[34, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031805999999999994,
+   "mean_us": 10.601999999999999
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[126, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031775000000000005,
+   "mean_us": 10.591666666666669
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[16, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031615000000000004,
+   "mean_us": 10.538333333333334
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[29, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031583,
+   "mean_us": 10.527666666666667
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[28, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031552,
+   "mean_us": 10.517333333333333
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[33, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031455,
+   "mean_us": 10.485
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[50, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031424,
+   "mean_us": 10.474666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[15, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031424,
+   "mean_us": 10.474666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[21, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.031104,
+   "mean_us": 10.368
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[6, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.030273,
+   "mean_us": 10.091
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[589, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.029183,
+   "mean_us": 9.727666666666666
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[5, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.025055000000000004,
+   "mean_us": 8.351666666666668
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[3, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.024640000000000002,
+   "mean_us": 8.213333333333333
+  },
+  {
+   "kernel": "void at::native::unrolled_elementwise_kernel<at::native::(anonymous namespace)::CompareFunctor<long>, std::array<char*, 3ul>, 4, TrivialOffsetCalculator<2, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithoutCast, at::native::memory::StoreWithoutCast>(int, at::native::(anonymous namespace)::CompareFunctor<long>, std::array<char*, 3ul>, TrivialOffsetCalculator<2, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithoutCast, at::native::memory::StoreWithoutCast) grid=[1787, 1, 1]",
+   "category": "vector update",
+   "launches": 1,
+   "total_ms": 0.018879999999999997,
+   "mean_us": 18.88
+  },
+  {
+   "kernel": "sptrsv_level_row_kernel grid=[2, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 3,
+   "total_ms": 0.018176,
+   "mean_us": 6.058666666666667
+  },
+  {
+   "kernel": "void at_cuda_detail::cub::detail::select::DeviceSelectSweepKernel<at_cuda_detail::cub::detail::select::policy_hub<long, bool, int, false, (at_cuda_detail::cub::SelectImpl)0>::Policy1000, thrust::_V_300200_SM_750_800_860_900_1000_1200::counting_iterator<long, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::compile_time_value<1> >, thrust::_V_300200_SM_750_800_860_900_1000_1200::transform_iterator<at::native::(anonymous namespace)::NonZeroOp<bool>, bool const*, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default>, long*, int*, at_cuda_detail::cub::ScanTileState<int, true>, at_cuda_detail::cub::NullType, at_cuda_detail::cub::NullType, int, at_cuda_detail::cub::detail::select::streaming_context_t<long, true>, (at_cuda_detail::cub::SelectImpl)0>(thrust::_V_300200_SM_750_800_860_900_1000_1200::counting_iterator<long, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::compile_time_value<1> >, thrust::_V_300200_SM_750_800_860_900_1000_1200::transform_iterator<at::native::(anonymous namespace)::NonZeroOp<bool>, bool const*, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default>, long*, int*, at_cuda_detail::cub::ScanTileState<int, true>, at_cuda_detail::cub::NullType, at_cuda_detail::cub::NullType, int, int, at_cuda_detail::cub::detail::select::streaming_context_t<long, true>, at_cuda_detail::cub::detail::vsmem_t) grid=[260, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.008095000000000001,
+   "mean_us": 8.095
+  },
+  {
+   "kernel": "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<at::native::OpaqueType<8> >(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1}>(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>, at::native::index_kernel_impl<at::native::OpaqueType<8> >(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1} const&, bool)::{lambda(int)#1}>(long, at::native::gpu_index_kernel<at::native::index_kernel_impl<at::native::OpaqueType<8> >(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1}>(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>, at::native::index_kernel_impl<at::native::OpaqueType<8> >(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1} const&, bool)::{lambda(int)#1}) grid=[5, 1, 1]",
+   "category": "vector update",
+   "launches": 2,
+   "total_ms": 0.0066879999999999995,
+   "mean_us": 3.344
+  },
+  {
+   "kernel": "Memcpy DtoH (Device -> Pageable)",
+   "category": "readback (DtoH)",
+   "launches": 1,
+   "total_ms": 0.004032,
+   "mean_us": 4.032
+  },
+  {
+   "kernel": "void at_cuda_detail::cub::detail::reduce::DeviceReduceKernel<at_cuda_detail::cub::detail::reduce::policy_hub<int, unsigned long long, cuda::std::__4::plus<void> >::Policy1000, thrust::_V_300200_SM_750_800_860_900_1000_1200::transform_iterator<at::native::(anonymous namespace)::NonZeroOp<bool>, bool const*, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default>, unsigned long long, cuda::std::__4::plus<void>, int, cuda::std::__4::identity>(thrust::_V_300200_SM_750_800_860_900_1000_1200::transform_iterator<at::native::(anonymous namespace)::NonZeroOp<bool>, bool const*, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default, thrust::_V_300200_SM_750_800_860_900_1000_1200::use_default>, int*, unsigned long long, at_cuda_detail::cub::GridEvenShare<unsigned long long>, cuda::std::__4::plus<void>, cuda::std::__4::identity) grid=[224, 1, 1]",
+   "category": "dot",
+   "launches": 1,
+   "total_ms": 0.0020800000000000003,
+   "mean_us": 2.08
+  },
+  {
+   "kernel": "Memcpy DtoH (Device -> Pinned)",
+   "category": "readback (DtoH)",
+   "launches": 1,
+   "total_ms": 0.001408,
+   "mean_us": 1.408
+  },
+  {
+   "kernel": "void at_cuda_detail::cub::detail::reduce::DeviceReduceSingleTileKernel<at_cuda_detail::cub::detail::reduce::policy_hub<int, unsigned long long, cuda::std::__4::plus<void> >::Policy1000, int*, int*, int, cuda::std::__4::plus<void>, int, int, cuda::std::__4::identity>(int*, int*, int, cuda::std::__4::plus<void>, int, cuda::std::__4::identity) grid=[1, 1, 1]",
+   "category": "dot",
+   "launches": 1,
+   "total_ms": 0.0009599999999999999,
+   "mean_us": 0.96
+  },
+  {
+   "kernel": "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::native::(anonymous namespace)::OpaqueType<8u>, unsigned int, 2, 128, 1, 16>(at::native::(anonymous namespace)::OpaqueType<8u>*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<8u>, unsigned int, 128, 1>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int) grid=[10, 2, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.000928,
+   "mean_us": 0.928
+  },
+  {
+   "kernel": "void at_cuda_detail::cub::detail::scan::DeviceCompactInitKernel<at_cuda_detail::cub::ScanTileState<int, true>, int*>(at_cuda_detail::cub::ScanTileState<int, true>, int, int*) grid=[3, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.000704,
+   "mean_us": 0.704
+  }
+ ]
+}

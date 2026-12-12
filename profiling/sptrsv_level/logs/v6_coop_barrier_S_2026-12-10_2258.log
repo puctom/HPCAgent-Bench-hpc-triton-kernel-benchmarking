@@ -1,0 +1,11 @@
+# 2026-12-10T22:58:39+01:00  sptrsv_level v6_coop_barrier S  dtype=fp32-if-allowed reps=20 timeout=60s
+# commit bf3895a2f (+uncommitted changes)  branch jan/sptrsv-optimization
+# node studgpu-node01.inf.ethz.ch  NVIDIA GeForce RTX 5060 Ti, 615.71.09  Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz
+***** Testing Triton with sptrsv_level on the S dataset, datatype float64 *****
+/scratch/users/jrubes/wt-sptrsv/.venv/lib/python3.12/site-packages/torch/utils/_device.py:122: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/Context.cpp:848.)
+  return func(*args, **kwargs)
+/scratch/users/jrubes/wt-sptrsv/.venv/lib/python3.12/site-packages/torch/utils/_device.py:122: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/SparseCsrTensorImpl.cpp:49.)
+  return func(*args, **kwargs)
+Triton - default - default - validation: SUCCESS
+Triton - default - median: 2.885ms
+Triton - default - default - later-call validation: SUCCESS

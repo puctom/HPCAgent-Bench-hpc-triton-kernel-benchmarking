@@ -1,0 +1,217 @@
+{
+ "meta": {
+  "kernel": "sptrsv_level",
+  "version": "v7_packed_rows",
+  "preset": "L",
+  "dtype": "float64",
+  "date": "2026-12-12T18:17:35",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "commit": "d4e290f69 (+uncommitted)",
+  "size": {
+   "rows": 1228045,
+   "nnz": 4904179,
+   "ptr_bytes": 8,
+   "idx_bytes": 8,
+   "val_bytes": 8,
+   "dot_arrays": 2.0
+  },
+  "torch": "2.14.1+cu132",
+  "triton": "3.8.0"
+ },
+ "warmup_ms": [
+  1688.3978271484375
+ ],
+ "timed_ms": [],
+ "median_ms": NaN,
+ "profiled": {
+  "wall_ms": 9.392992593348026,
+  "busy_ms": 3.89020703125,
+  "host": {
+   "launches": 22,
+   "syncs": 4
+  },
+  "host_breakdown": {
+   "groups": {
+    "waiting for the GPU": 3.7009390000000004,
+    "Triton kernel launch": 0.21899000000000002,
+    "torch ops (alloc / copy)": 0.434947,
+    "Python + profiler": 5.038116593348025
+   },
+   "functions": {
+    "sptrsv_level": {
+     "calls": 1,
+     "inclusive_ms": 5.50519
+    },
+    "sptrsv_packed_rows": {
+     "calls": 1,
+     "inclusive_ms": 5.3110100000000005
+    },
+    "tile_table": {
+     "calls": 1,
+     "inclusive_ms": 4.721194000000001
+    },
+    "device_array": {
+     "calls": 7,
+     "inclusive_ms": 0.137274
+    },
+    "lanes_for": {
+     "calls": 1,
+     "inclusive_ms": 0.047963
+    }
+   }
+  }
+ },
+ "categories": {
+  "SpTRSV": 3.771231,
+  "other": 0.09452700000000001,
+  "dot": 0.013088,
+  "vector update": 0.010656,
+  "readback (DtoH)": 0.000704
+ },
+ "bandwidth": {
+  "dot": {
+   "ops": 1,
+   "gbs": 1501.2775061124692
+  },
+  "SpTRSV": {
+   "ops": 1,
+   "gbs": 31.227021627686025
+  }
+ },
+ "kernels": [
+  {
+   "kernel": "sptrsv_packed_rows_kernel grid=[38988, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 1,
+   "total_ms": 3.771231,
+   "mean_us": 3771.231
+  },
+  {
+   "kernel": "cupy_subtract__int64_int64_int64 grid=[9595, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.029568,
+   "mean_us": 29.568
+  },
+  {
+   "kernel": "void cub::CUB_300102_SM_750_800_860_890_900_1000_1200::detail::scan::DeviceScanKernel<cub::CUB_300102_SM_750_800_860_890_900_1000_1200::detail::scan::policy_hub<long, long, long, unsigned int, cuda::std::__4::plus<void> >::Policy1000, long*, long*, cub::CUB_300102_SM_750_800_860_890_900_1000_1200::ScanTileState<long, true>, cuda::std::__4::plus<void>, cub::CUB_300102_SM_750_800_860_890_900_1000_1200::NullType, unsigned int, long, false, cub::CUB_300102_SM_750_800_860_890_900_1000_1200::NullType>(long*, long*, cub::CUB_300102_SM_750_800_860_890_900_1000_1200::ScanTileState<long, true>, int, cuda::std::__4::plus<void>, cub::CUB_300102_SM_750_800_860_890_900_1000_1200::NullType, unsigned int) grid=[269, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.0176,
+   "mean_us": 17.6
+  },
+  {
+   "kernel": "cupy_floor_divide__int64_int_int64 grid=[9595, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.017151,
+   "mean_us": 17.151
+  },
+  {
+   "kernel": "cupy_add__int64_int_int64 grid=[9595, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.012288,
+   "mean_us": 12.288
+  },
+  {
+   "kernel": "cupy_copy__int64_int64 grid=[9595, 1, 1]",
+   "category": "dot",
+   "launches": 1,
+   "total_ms": 0.012096,
+   "mean_us": 12.096
+  },
+  {
+   "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::FillFunctor<long>, std::array<char*, 1ul>, false>(int, at::native::FillFunctor<long>, std::array<char*, 1ul>) grid=[1200, 1, 1]",
+   "category": "vector update",
+   "launches": 1,
+   "total_ms": 0.008896000000000001,
+   "mean_us": 8.896
+  },
+  {
+   "kernel": "cupy_take grid=[305, 1, 1]",
+   "category": "other",
+   "launches": 4,
+   "total_ms": 0.0054080000000000005,
+   "mean_us": 1.352
+  },
+  {
+   "kernel": "cupy_searchsorted_kernel grid=[305, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.004385,
+   "mean_us": 4.385
+  },
+  {
+   "kernel": "cupy_subtract__int64_int64_int64 grid=[305, 1, 1]",
+   "category": "other",
+   "launches": 2,
+   "total_ms": 0.0023039999999999996,
+   "mean_us": 1.152
+  },
+  {
+   "kernel": "cupy_add__int64_int_int64 grid=[305, 1, 1]",
+   "category": "other",
+   "launches": 2,
+   "total_ms": 0.0019199999999999998,
+   "mean_us": 0.96
+  },
+  {
+   "kernel": "cupy_add__int64_int64_int64 grid=[305, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.001184,
+   "mean_us": 1.184
+  },
+  {
+   "kernel": "cupy_minimum__int64_int64_int64 grid=[305, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.0011519999999999998,
+   "mean_us": 1.152
+  },
+  {
+   "kernel": "cupy_multiply__int64_int_int64 grid=[305, 1, 1]",
+   "category": "dot",
+   "launches": 1,
+   "total_ms": 0.000992,
+   "mean_us": 0.992
+  },
+  {
+   "kernel": "Memset (Device)",
+   "category": "vector update",
+   "launches": 1,
+   "total_ms": 0.0009599999999999999,
+   "mean_us": 0.96
+  },
+  {
+   "kernel": "cupy_arange__int_int_int64 grid=[305, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.0008629999999999999,
+   "mean_us": 0.863
+  },
+  {
+   "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<int>, std::array<char*, 1ul>, false>(int, at::native::FillFunctor<int>, std::array<char*, 1ul>) grid=[1, 1, 1]",
+   "category": "vector update",
+   "launches": 1,
+   "total_ms": 0.0008,
+   "mean_us": 0.8
+  },
+  {
+   "kernel": "void cub::CUB_300102_SM_750_800_860_890_900_1000_1200::detail::scan::DeviceScanInitKernel<cub::CUB_300102_SM_750_800_860_890_900_1000_1200::ScanTileState<long, true> >(cub::CUB_300102_SM_750_800_860_890_900_1000_1200::ScanTileState<long, true>, int) grid=[3, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.000704,
+   "mean_us": 0.704
+  },
+  {
+   "kernel": "Memcpy DtoH (Device -> Pageable)",
+   "category": "readback (DtoH)",
+   "launches": 1,
+   "total_ms": 0.000704,
+   "mean_us": 0.704
+  }
+ ]
+}

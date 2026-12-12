@@ -1,0 +1,57 @@
+Generating SQLite file results/sptrsv_level_profile/v7_packed_rows_XL.sqlite from results/sptrsv_level_profile/v7_packed_rows_XL.nsys-rep
+Processing [results/sptrsv_level_profile/v7_packed_rows_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  ---------  ---------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+     98.6          7988670          1  7988670.0  7988670.0   7988670   7988670          0.0  sptrsv_packed_rows_kernel                                                                           
+      0.3            20960          3     6986.7     3104.0      2848     15008       6947.9  cupy_subtract__int64_int64_int64                                                                    
+      0.2            14528          4     3632.0     3568.0      3424      3968        234.4  cupy_take                                                                                           
+      0.2            14048          3     4682.7     2688.0      2528      8832       3594.3  cupy_add__int64_int_int64                                                                           
+      0.2            13856          1    13856.0    13856.0     13856     13856          0.0  void cub::CUB_300102_SM_750_800_860_890_900_1000_1200::detail::scan::DeviceScanKernel<cub::CUB_3001…
+      0.2            12960          1    12960.0    12960.0     12960     12960          0.0  cupy_searchsorted_kernel                                                                            
+      0.1            11040          1    11040.0    11040.0     11040     11040          0.0  cupy_floor_divide__int64_int_int64                                                                  
+      0.1             8320          1     8320.0     8320.0      8320      8320          0.0  cupy_copy__int64_int64                                                                              
+      0.1             7264          1     7264.0     7264.0      7264      7264          0.0  void at::native::vectorized_elementwise_kernel<(int)2, at::native::FillFunctor<long>, std::array<ch…
+      0.0             2976          1     2976.0     2976.0      2976      2976          0.0  cupy_add__int64_int64_int64                                                                         
+      0.0             2880          1     2880.0     2880.0      2880      2880          0.0  cupy_minimum__int64_int64_int64                                                                     
+      0.0             2624          1     2624.0     2624.0      2624      2624          0.0  cupy_multiply__int64_int_int64                                                                      
+      0.0             2176          1     2176.0     2176.0      2176      2176          0.0  cupy_arange__int_int_int64                                                                          
+      0.0              800          1      800.0      800.0       800       800          0.0  void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<int>, std::array<cha…
+      0.0              640          1      640.0      640.0       640       640          0.0  void cub::CUB_300102_SM_750_800_860_890_900_1000_1200::detail::scan::DeviceScanInitKernel<cub::CUB_…
+
+Processing [results/sptrsv_level_profile/v7_packed_rows_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)           Name         
+ --------  ---------------  ---------  ---------  ---------  --------  --------  -----------  ----------------------
+     35.3          7864238          1  7864238.0  7864238.0   7864238   7864238          0.0  cudaDeviceSynchronize 
+     24.6          5495937          4  1373984.3    51715.0     12051   5380456    2671049.1  cudaLaunchKernel      
+     21.0          4690032          1  4690032.0  4690032.0   4690032   4690032          0.0  cuLibraryLoadData     
+      8.0          1781162         11   161923.8   130605.0    114120    317639      69852.3  cuModuleLoadData      
+      7.2          1595968         11   145088.0   131256.0      8186    282585      68413.5  cudaMalloc            
+      1.5           330576        948      348.7      299.5       178     13291        497.8  cuGetProcAddress_v2   
+      1.2           271545         17    15973.2    14986.0     10064     30985       5057.8  cuLaunchKernel        
+      0.6           128454          1   128454.0   128454.0    128454    128454          0.0  cudaMemGetInfo        
+      0.2            41123          1    41123.0    41123.0     41123     41123          0.0  cudaMemcpyAsync       
+      0.2            39434          1    39434.0    39434.0     39434     39434          0.0  cuLaunchKernelEx      
+      0.1            28975          1    28975.0    28975.0     28975     28975          0.0  cudaMemsetAsync       
+      0.0             9908          3     3302.7     3042.0      2644      4222        820.7  cuInit                
+      0.0             9623          1     9623.0     9623.0      9623      9623          0.0  cuProfilerStart       
+      0.0             4755          2     2377.5     2377.5      2226      2529        214.3  cudaStreamIsCapturing 
+      0.0             4635          1     4635.0     4635.0      4635      4635          0.0  cudaStreamSynchronize 
+      0.0             3905          3     1301.7     1167.0       733      2005        646.6  cuLibraryGetKernel    
+      0.0             1805          4      451.3      408.5       401       587         90.7  cuKernelGetName       
+      0.0              907          2      453.5      453.5       254       653        282.1  cuModuleGetLoadingMode
+
+Processing [results/sptrsv_level_profile/v7_packed_rows_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+
+ Time (%)  Total Time (ns)  Count  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)           Operation          
+ --------  ---------------  -----  --------  --------  --------  --------  -----------  ----------------------------
+     74.2             2208      1    2208.0    2208.0      2208      2208          0.0  [CUDA memset]               
+     25.8              768      1     768.0     768.0       768       768          0.0  [CUDA memcpy Device-to-Host]
+

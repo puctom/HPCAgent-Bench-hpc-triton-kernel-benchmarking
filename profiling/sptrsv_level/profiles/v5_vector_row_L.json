@@ -1,0 +1,90 @@
+{
+ "meta": {
+  "kernel": "sptrsv_level",
+  "version": "v5_vector_row",
+  "preset": "L",
+  "dtype": "float64",
+  "date": "2026-12-12T18:17:01",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "commit": "d4e290f69 (+uncommitted)",
+  "size": {
+   "rows": 1228045,
+   "nnz": 4904179,
+   "ptr_bytes": 8,
+   "idx_bytes": 8,
+   "val_bytes": 8,
+   "dot_arrays": 2.0
+  },
+  "torch": "2.14.1+cu132",
+  "triton": "3.8.0"
+ },
+ "warmup_ms": [
+  1568.0947265625
+ ],
+ "timed_ms": [],
+ "median_ms": NaN,
+ "profiled": {
+  "wall_ms": 9.525860659778118,
+  "busy_ms": 6.119021484375,
+  "host": {
+   "launches": 3,
+   "syncs": 2
+  },
+  "host_breakdown": {
+   "groups": {
+    "waiting for the GPU": 6.014903,
+    "Triton kernel launch": 0.19390000000000002,
+    "torch ops (alloc / copy)": 3.066177,
+    "Python + profiler": 0.250880659778117
+   },
+   "functions": {
+    "sptrsv_level": {
+     "calls": 1,
+     "inclusive_ms": 3.3253870000000005
+    },
+    "sptrsv_vector_row": {
+     "calls": 1,
+     "inclusive_ms": 3.139311
+    },
+    "device_array": {
+     "calls": 6,
+     "inclusive_ms": 0.15895800000000002
+    }
+   }
+  }
+ },
+ "categories": {
+  "SpTRSV": 6.108814000000001,
+  "vector update": 0.010207
+ },
+ "bandwidth": {
+  "SpTRSV": {
+   "ops": 1,
+   "gbs": 19.277770120353967
+  }
+ },
+ "kernels": [
+  {
+   "kernel": "sptrsv_vector_row_kernel grid=[1228045, 1, 1]",
+   "category": "SpTRSV",
+   "launches": 1,
+   "total_ms": 6.108814000000001,
+   "mean_us": 6108.814
+  },
+  {
+   "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::FillFunctor<long>, std::array<char*, 1ul>, false>(int, at::native::FillFunctor<long>, std::array<char*, 1ul>) grid=[1200, 1, 1]",
+   "category": "vector update",
+   "launches": 1,
+   "total_ms": 0.009407,
+   "mean_us": 9.407
+  },
+  {
+   "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<int>, std::array<char*, 1ul>, false>(int, at::native::FillFunctor<int>, std::array<char*, 1ul>) grid=[1, 1, 1]",
+   "category": "vector update",
+   "launches": 1,
+   "total_ms": 0.0008,
+   "mean_us": 0.8
+  }
+ ]
+}

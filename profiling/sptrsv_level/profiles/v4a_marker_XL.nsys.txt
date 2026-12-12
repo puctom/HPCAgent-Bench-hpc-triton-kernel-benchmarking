@@ -1,0 +1,31 @@
+Generating SQLite file results/sptrsv_level_profile/v4a_marker_XL.sqlite from results/sptrsv_level_profile/v4a_marker_XL.nsys-rep
+Processing [results/sptrsv_level_profile/v4a_marker_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances   Avg (ns)    Med (ns)   Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  ----------  ----------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+    100.0         16288794          1  16288794.0  16288794.0  16288794  16288794          0.0  sptrsv_marker_kernel                                                                                
+      0.0             6880          1      6880.0      6880.0      6880      6880          0.0  void at::native::vectorized_elementwise_kernel<(int)2, at::native::FillFunctor<long>, std::array<ch…
+      0.0              800          1       800.0       800.0       800       800          0.0  void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<int>, std::array<cha…
+
+Processing [results/sptrsv_level_profile/v4a_marker_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls   Avg (ns)    Med (ns)   Min (ns)  Max (ns)  StdDev (ns)          Name         
+ --------  ---------------  ---------  ----------  ----------  --------  --------  -----------  ---------------------
+     47.8         16180374          1  16180374.0  16180374.0  16180374  16180374          0.0  cudaDeviceSynchronize
+     27.2          9199257          1   9199257.0   9199257.0   9199257   9199257          0.0  cuLibraryLoadData    
+     23.3          7887352          2   3943676.0   3943676.0     53551   7833801    5501467.5  cudaLaunchKernel     
+      0.8           266964          1    266964.0    266964.0    266964    266964          0.0  cuModuleLoadData     
+      0.6           217009          1    217009.0    217009.0    217009    217009          0.0  cudaMalloc           
+      0.1            47420          1     47420.0     47420.0     47420     47420          0.0  cuLaunchKernelEx     
+      0.1            26720          2     13360.0     13360.0       685     26035      17925.2  cuKernelGetName      
+      0.0            12484          2      6242.0      6242.0      1649     10835       6495.5  cuLibraryGetKernel   
+      0.0            11058          1     11058.0     11058.0     11058     11058          0.0  cuProfilerStart      
+      0.0             2622          1      2622.0      2622.0      2622      2622          0.0  cudaStreamIsCapturing
+
+Processing [results/sptrsv_level_profile/v4a_marker_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+SKIPPED: results/sptrsv_level_profile/v4a_marker_XL.sqlite does not contain GPU memory data.
+

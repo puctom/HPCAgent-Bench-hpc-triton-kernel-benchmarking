@@ -1,0 +1,28 @@
+Generating SQLite file results/sptrsv_level_profile/v3_blocked_XL.sqlite from results/sptrsv_level_profile/v3_blocked_XL.nsys-rep
+Processing [results/sptrsv_level_profile/v3_blocked_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances   Avg (ns)    Med (ns)   Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  ----------  ----------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+    100.0         29890247          1  29890247.0  29890247.0  29890247  29890247          0.0  sptrsv_blocked_kernel                                                                               
+      0.0             3648          1      3648.0      3648.0      3648      3648          0.0  void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<int>, std::array<cha…
+
+Processing [results/sptrsv_level_profile/v3_blocked_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls   Avg (ns)    Med (ns)   Min (ns)  Max (ns)  StdDev (ns)          Name         
+ --------  ---------------  ---------  ----------  ----------  --------  --------  -----------  ---------------------
+     62.1         29726549          1  29726549.0  29726549.0  29726549  29726549          0.0  cudaDeviceSynchronize
+     20.0          9553212          1   9553212.0   9553212.0   9553212   9553212          0.0  cuLibraryLoadData    
+     17.1          8208980          1   8208980.0   8208980.0   8208980   8208980          0.0  cudaLaunchKernel     
+      0.6           305248          1    305248.0    305248.0    305248    305248          0.0  cuModuleLoadData     
+      0.1            65022          1     65022.0     65022.0     65022     65022          0.0  cuLaunchKernelEx     
+      0.0            10593          1     10593.0     10593.0     10593     10593          0.0  cuProfilerStart      
+      0.0             1015          1      1015.0      1015.0      1015      1015          0.0  cuLibraryGetKernel   
+      0.0              690          1       690.0       690.0       690       690          0.0  cuKernelGetName      
+
+Processing [results/sptrsv_level_profile/v3_blocked_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+SKIPPED: results/sptrsv_level_profile/v3_blocked_XL.sqlite does not contain GPU memory data.
+

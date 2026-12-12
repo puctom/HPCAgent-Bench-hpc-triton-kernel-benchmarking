@@ -1,0 +1,31 @@
+Generating SQLite file results/sptrsv_level_profile/v0_naive_XL.sqlite from results/sptrsv_level_profile/v0_naive_XL.nsys-rep
+Processing [results/sptrsv_level_profile/v0_naive_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)           Name          
+ --------  ---------------  ---------  --------  --------  --------  --------  -----------  -----------------------
+    100.0         37042941       2367   15649.7   13696.0      5792     41984       4676.6  sptrsv_level_row_kernel
+
+Processing [results/sptrsv_level_profile/v0_naive_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)          Name         
+ --------  ---------------  ---------  ---------  ---------  --------  --------  -----------  ---------------------
+     78.8         22783728       2367     9625.6     8455.0      7074     69119       3370.9  cuLaunchKernelEx     
+     19.9          5743518          1  5743518.0  5743518.0   5743518   5743518          0.0  cudaMemcpyAsync      
+      1.2           357144          2   178572.0   178572.0    110535    246609      96218.8  cuModuleLoadData     
+      0.1            14716          1    14716.0    14716.0     14716     14716          0.0  cudaDeviceSynchronize
+      0.0            10026          1    10026.0    10026.0     10026     10026          0.0  cuProfilerStart      
+      0.0             4915          1     4915.0     4915.0      4915      4915          0.0  cudaStreamSynchronize
+      0.0             4607          1     4607.0     4607.0      4607      4607          0.0  cudaStreamIsCapturing
+
+Processing [results/sptrsv_level_profile/v0_naive_XL.sqlite] with [/opt/nvidia/nsight-systems/2026.3.2/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+
+ Time (%)  Total Time (ns)  Count  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)           Operation          
+ --------  ---------------  -----  ---------  ---------  --------  --------  -----------  ----------------------------
+    100.0          4295941      1  4295941.0  4295941.0   4295941   4295941          0.0  [CUDA memcpy Device-to-Host]
+
