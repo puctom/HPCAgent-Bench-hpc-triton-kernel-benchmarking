@@ -68,7 +68,10 @@ CREATE TABLE run (
     validated            INTEGER,            -- first call matched the reference (canon.validated); NULL = not compared
     later_call_validated INTEGER,            -- the median timed call's output matched too (from the log / hook)
     n_samples            INTEGER NOT NULL,   -- timed calls kept (after the harness's warm-up call)
-    compile_s            REAL,               -- canon.compile_time (+ transform/codegen), seconds, cached work included
+    compile_s            REAL,               -- canon.compile_time (+ transform/codegen): the harness's own count, which
+                                             -- does NOT include Triton's JIT compile (that happens in the first call)
+    first_call_s         REAL,               -- wall time of the warm-up/validation call: Triton's compile (cold cache)
+                                             -- + one call + copies; the compile cost of a version
     file_sha256          TEXT NOT NULL,      -- sha256 of the file that was in place when it ran (must equal version's)
     error                TEXT NOT NULL DEFAULT '',
     UNIQUE (version_id, job_id)
@@ -89,10 +92,12 @@ CREATE TABLE accuracy (
     n           INTEGER,                     -- elements compared
     max_abs_err REAL,
     max_ref     REAL,                        -- max |reference|
-    band_use    REAL,                        -- max |a - r| / (atol + rtol |r|), base band: <= 1 passes
+    band_use    REAL,                        -- max |a - r| / (atol_eff + rtol |r|), the harness's band: <= 1 passes
+    band_use_base REAL,                      -- the same with the base atol (no allowance for long sums)
     nan_mismatch INTEGER,
     rtol        REAL NOT NULL,
     atol        REAL NOT NULL,
+    atol_eff    REAL,                        -- max(atol, eps_acc sqrt(l) max|r|): the harness's floor for sums of length l
     PRIMARY KEY (run_id, stage, output)
 ) STRICT;
 

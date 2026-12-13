@@ -49,7 +49,7 @@ The versions are the meaningful steps only: every idea that paid off, and every 
 |---|---|
 | `kernel`, `version` | kernel; version (title, idea, outcome, parent, where the file came from, sha256) |
 | `job`, `environment` | Slurm job (timing/profile/baseline, repeat 1-3); node, GPU, driver, CUDA, torch, Triton, commit |
-| `run`, `sample` | version x timing job (validated?, compile time); every timed call in ms |
+| `run`, `sample` | version x timing job (validated?, first-call time incl. compile); every timed call in ms |
 | `accuracy` | run x validation stage x output |
 | `profile`, `profile_metric`, `metric_def` | version x profile job; metric per GPU kernel, and the whole call as `gpu_kernel = '*'` |
 | `work` | kernel x quantity (`useful_flops`, `compulsory_bytes`, `io_bytes`, ...) |
@@ -74,7 +74,10 @@ The `canon.db` of each timing job (`raw/timing/<job>/canon.db`, runs `triton-<la
 
 - CloudSC has no closed-form flop count: its `useful_flops` is the executed fp64 count of Klejdi's final version.
 - miniFE's flop and byte counts use Jan's iteration count at XL (2 solves, 101 iterations).
-- `band_use` uses the band's base rtol/atol; the harness may widen atol for long sums, so it is conservative.
+- `band_use` uses the harness's own band, including its wider atol for long sums (`atol_eff`); `band_use_base` is
+  the same without that allowance (SeisSol, for one, passes only because of it: base band use ~1.1-1.2).
+- The harness's `compile_s` does not include Triton's JIT compile, which happens in the first call: use
+  `first_call_s` (cold cache in every job) for compile cost.
 - ECMWF's CUDA CloudSC is not included (it runs on different input data).
 - The Numba baseline ran on another machine (Euler) and an older harness (v1.0.5). Only SeisSol's is in so far; the
   other kernels' runs come from Eliisabet in the same format (drop them into `raw/baseline/numba/`).

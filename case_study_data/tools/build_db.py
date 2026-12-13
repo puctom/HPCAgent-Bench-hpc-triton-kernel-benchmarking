@@ -115,14 +115,21 @@ def load_timing(db, ids: dict) -> list[str]:
             latest = {}
             for line in acc.read_text().splitlines():
                 rec = json.loads(line)
+                if rec["stage"] == "first-call":
+                    if (rec["run"], rec["kernel"]) in run_ids:
+                        db.execute("UPDATE run SET first_call_s = ? WHERE run_id = ?",
+                                   (rec["seconds"], run_ids[rec["run"], rec["kernel"]]))
+                    continue
                 for o in rec["outputs"]:
                     latest[(rec["run"], rec["kernel"], rec["stage"], o["output"])] = (rec, o)
             for (run, kernel, stage, output), (rec, o) in latest.items():
                 if (run, kernel) not in run_ids:
                     continue
-                db.execute("INSERT INTO accuracy VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                db.execute("INSERT INTO accuracy (run_id, stage, output, n, max_abs_err, max_ref, band_use, "
+                           "band_use_base, nan_mismatch, rtol, atol, atol_eff) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                            (run_ids[run, kernel], stage, output, o.get("n"), o.get("max_abs_err"), o.get("max_ref"),
-                            o.get("band_use"), o.get("nan_mismatch"), rec["rtol"], rec["atol"]))
+                            o.get("band_use"), o.get("band_use_base", o.get("band_use")), o.get("nan_mismatch"),
+                            rec["rtol"], rec["atol"], o.get("atol_eff")))
     return warnings
 
 
