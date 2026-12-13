@@ -16,6 +16,11 @@ over the tracked file for each harness run and restores it from git afterwards.
 | `v2_pruned.py` | Pruned FFT as 3 × 1-D over the occupied box (phase shift cancels) | 68.9 (0.57× v4) | failed |
 | `v2b_pruned_slab.py` | QE-style: 1-D along z on box columns, then 2-D planes | 53.6 (0.73× v4) | failed |
 | `x_fill_failed.py` | Inverse map + one coalesced fill instead of zero + scatter | 39.3 (0.99× v4) | failed |
+| `v8_inplace.py` | fp32 line: v4's chunks + the one-pass fill + in-place cuFFT (cached CuPy plan and buffer, on torch's stream) | fp32 4.31 | fp32: kept |
+| `v11_zero.py` | v8 with zero-fill + scatter instead of the one-pass fill (the fill reads a 9 MB map per band at XL) | fp32 4.69 | fp32: XL step |
+| `v14_cbload.py` | cuFFT LTO **load callback** reads psi through the inverse map: no grid fill at all | fp32 4.05 | fp32: kept |
+| `v15_cbbox.py` | v14 + callback skips cells outside the sphere's box (one band per chunk) + v multiply as the forward FFT's load callback | fp32 **3.63** | **fp32 best** (XL 58.4) |
+| `v9_cbmul.py`, `v10_callbacks.py`, `v12_cbacc.py`, `v13_cbacc_fill.py` | store callbacks: multiply (v9), gather (v10, v13), gather + grid zeroing (v12) | fp32 5.1–5.7 | failed |
 
 Each file's docstring says why its idea works or fails. v2 is numbered before v3 because it was tried in that
 order; v3–v5 build on v1.
@@ -163,6 +168,64 @@ tolerances). Medians in ms, 20 calls (`figures/vloc_speedup_fp32`, `figures/vloc
 - v5 is 3% (L) and 6% (XL) slower than v4 in fp32 (CIs disjoint): its in-kernel `nl[igk]` double lookup adds scatter
   and gather traffic (XL: +0.7 GB) that fp64 hid behind the FP64-bound FFTs. The best version depends on precision.
 - v0 barely changes with precision at S–L (host-bound), so in fp32 the batching gain at L grows to 9×.
+
+## fp32 at L and XL: the fp32 line, v8–v15 (2026-12-13)
+
+fp32 changes what limits this kernel: cuFFT stops being FP64-bound and every kernel, cuFFT included, runs near the
+memory limit (ncu `--set full`, v4 XL fp32: 89–93% of peak memory
+throughput for cuFFT, multiply and zero-fill). So the fp32 line removes passes over the band grid
+and host work, not arithmetic. Harness only (`run-framework -d float32 -r 20`, validated first and later call),
+three rounds in rotated order, one canon DB each (`profiling/fp32_r{1,2,3}.db`, `~/HPC/scripts/job21.sh`);
+pooled median of the 60 timed calls, ms. Tried-and-dropped versions ran once (round 1). RTX 5060 Ti, studgpu-node01.
+
+| Version | L | XL | XL vs v0 | What changed |
+|---|---|---|---|---|
+| v0 | 72.20 | 122.95 | 1.00× | plain port, one band at a time |
+| v1 | 13.97 | 228.34 | 0.54× | batches evict the band from L2 at XL |
+| v3 | 11.33 | 184.74 | 0.67× | no scale pass |
+| v4 | 7.81 | 83.37 | 1.47× | L2 chunks; XL rounds 81.0–86.5 (host-bound, noisy) |
+| v5 | 8.16 | 86.58 | 1.42× | in-kernel double lookup costs traffic in fp32 |
+| v7 | 9.15 | 98.55 | 1.25× | in place, but `get_fft_plan`/`from_dlpack` per chunk |
+| xfill | 7.51 | 84.10 | 1.46× | one-pass fill |
+| **v8** | 4.31 | 68.99 | 1.78× | v4 + fill + in place, plan/buffer cached |
+| v11 | 4.69 | 65.90 | 1.87× | v8 with zero + scatter |
+| v14 | 4.05 | 65.28 | 1.88× | psi read in cuFFT's load callback, no fill |
+| **v15** | **3.63** | **58.41** | **2.10×** | + box skip (XL) + multiply in a load callback |
+| v6 / v2 / v2b | 13.42 / 22.27 / 13.92 | 145.5 / 384.8 / 288.9 | | dropped earlier, still slower |
+| v9 / v10 / v12 / v13 | 5.15 / 5.14 / 5.69 / 5.40 | 77.8 / 71.2 / 80.2 / 76.6 | | store callbacks: slower |
+
+v15 against v0: 19.9× at L, 2.10× at XL; against v4 (the previous fp32 best): 2.15× and 1.43×. Rounds agree to
+±0.3% for v8–v15 (GPU-bound) and spread 7% for v4/v5 (host-bound).
+
+**Where v15's XL time goes** (torch.profiler in `dev.py --profile`, per band, 263 µs of GPU time, 59.3 of 59.9 ms
+busy): two callback passes 61 µs each, four plain cuFFT passes 27 µs each, gather 34 µs. cuFFT kernels (callbacks included) are now 87% of
+the GPU time, again the floor, but a memory-bound one: what is left is the 6 passes x 18 MB the 3-D FFT itself needs.
+
+**What each step bought, and why (XL fp32, per band, dev profiles):**
+- *In-place cuFFT with a cached plan (v8).* torch.fft is out of place, so a chunk needs two 18 MB grids, more than
+  the 32 MiB L2 holds with v. CuPy's `PlanNd` made once and executed in place keeps one grid; caching the plan and
+  the buffer across calls removes v7's per-chunk `get_fft_plan` and `from_dlpack` (v7 98.6 → v8 69.0 ms).
+- *Zero + scatter beats the one-pass fill when a chunk is one band (v11).* The fill reads a 4-byte inverse map per
+  cell (9 MB per band) to write each cell once: 66 µs, against 16 (zero) + 38 (scatter). At L (9 bands per chunk)
+  the fill wins by one launch per chunk.
+- *cuFFT LTO callbacks (v9–v15, `cupy.fft.config.set_cufft_callbacks(cb_ver="jit")`).* Load callbacks pay, store
+  callbacks do not: a store callback that adds into hpsi made the last pass 110 µs (plain 27 + gather 49 = 76);
+  writing zeros from the callback (v12) 129 µs per chunk at L. A load callback that reads psi through the inverse
+  map (v14) replaces zero + scatter + the first pass (81 µs) at 85 µs, and its time drops to 61 µs once cells
+  outside the sphere's bounding box (~60% of the grid) return 0 without reading the map (v15, box measured on the
+  GPU per call). The multiply as the forward transform's load callback reads v during cuFFT's first pass instead of
+  a separate read-modify-write of the grid (L 3.83 → 3.41, XL 66.6 → 62.8 ms alone).
+- Pitfalls found on the way: CuPy 14.2 fails to make a plan with both a load and a store callback (`KeyError 19`),
+  so each plan carries one; callback functions must not be `extern "C"` (CuPy looks up the C++ name); the box test
+  costs more than it saves at L, so v15 enables it only when a chunk is one band.
+
+**fp64 (graded precision) for the new versions** (same job, one run each, `profiling/fp64_new.db`, all validated):
+L v4 37.42, v5 37.38, v8 37.48, v14 36.30, **v15 35.86** ms; XL v4 760.2, v5 758.0, v8 761.3, v14 724.5, **v15 681.4**
+ms. The callbacks help in fp64 too (XL 1.11× over v5): in fp64 a band does not fit in L2, so every pass the
+callbacks remove (fill, multiply) was a full DRAM round trip. v15 is the best version in both precisions.
+
+Not done: the fuzzed preset in fp32; a version without the CuPy callback machinery for GPUs where JIT callbacks are
+unavailable (v8/v11 are the fallbacks).
 
 ## Running it
 
