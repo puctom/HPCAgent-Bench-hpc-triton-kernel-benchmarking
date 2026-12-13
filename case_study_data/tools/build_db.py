@@ -174,7 +174,7 @@ def load_profiles(db, ids: dict) -> list[str]:
                 warnings.append(f"profile job {job}: {kernel} {label} profiled a different file")
             launches = ncu_rows(path)
             cur = db.execute("INSERT INTO profile (version_id, job_id, report, launches) VALUES (?, ?, ?, ?)",
-                             (vid, job, str((d / kernel / f"{label}.ncu-rep").relative_to(ROOT.parent)), len(launches)))
+                             (vid, job, str((d / kernel / f"{label}.ncu-repz").relative_to(ROOT.parent)), len(launches)))
             groups = defaultdict(list)
             for row in launches:
                 groups[short_name(row["Kernel Name"])].append(row)

@@ -8,11 +8,11 @@
 #SBATCH -J cs-profile
 #SBATCH -o /scratch/users/ygueldal/case_study/logs/profile-%j.log
 # Nsight Compute counters (tools/metrics.tsv) for ONE timed harness call of every version at XL, then the work counts.
-# The harness runs as in the timing jobs (run-framework, -r 1, no validation); the hook brackets the timed call with
+# The harness runs as in the timing jobs (run-framework, -r 1, no validation); the hook brackets the first timed call (after the warm-up) with
 # cudaProfilerStart/Stop and ncu records only that range (--profile-from-start off), so the warm-up call is not in
 # the report. Times under the profiler are not timings: take those from the timing jobs.
 #   sbatch case_study_data/jobs/profile.sbatch            # optional ONLY="kernel:label ...", PRESET, SKIP_WORK=1
-# Output: case_study_data/raw/profile/<job>/ = job.json, versions.tsv, <kernel>/<label>.ncu-rep (git LFS),
+# Output: case_study_data/raw/profile/<job>/ = job.json, versions.tsv, <kernel>/<label>.ncu-repz (git LFS),
 # <kernel>/<label>.csv (ncu --page raw), logs/, work_counts.json.
 set -uo pipefail
 
@@ -47,8 +47,10 @@ main() {
         > "$out/logs/$kernel/$label.log" 2>&1 < /dev/null
     rc=$?
     git checkout -q -- "$target"
-    if [ -f "$rep.ncu-rep" ]; then
-      "$NCU" --import "$rep.ncu-rep" --csv --page raw > "$rep.csv" 2> "$out/logs/$kernel/$label.export.log"
+    local repfile=""
+    for ext in ncu-repz ncu-rep; do [ -f "$rep.$ext" ] && repfile=$rep.$ext; done  # 2026.3 writes .ncu-repz
+    if [ -n "$repfile" ]; then
+      "$NCU" --import "$repfile" --csv --page raw > "$rep.csv" 2> "$out/logs/$kernel/$label.export.log"
       echo "    $(( $(grep -c '^"' "$rep.csv") - 2 )) launches captured"
     else
       echo "    NO REPORT (see logs/$kernel/$label.log)"; rc=${rc/#0/99}

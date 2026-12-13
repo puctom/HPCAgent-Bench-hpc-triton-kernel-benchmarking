@@ -95,5 +95,5 @@ sbatch case_study_data/jobs/baseline.sbatch                            # cuSPARS
 # smoke test (small inputs, all versions, 2 calls): PRESET=S REPS=2 REPEAT=0 ... timing.sbatch
 ```
 
-Then copy `raw/` back and run `python case_study_data/tools/build_db.py`. Raw Nsight reports (`*.ncu-rep`) are
+Then copy `raw/` back and run `python case_study_data/tools/build_db.py`. Raw Nsight reports (`*.ncu-repz`) are
 stored with git LFS.
