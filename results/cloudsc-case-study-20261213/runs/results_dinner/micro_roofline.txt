@@ -1,0 +1,5 @@
+NVIDIA GeForce RTX 5060 Ti: 36 SMs
+FP64 FMA:     332.9 GFLOP/s  (14.5 ms)
+FP32 FMA:   22236.6 GFLOP/s  (3.5 ms)
+DRAM copy:     383.1 GB/s (read + write, 2 GiB moved, 5.6 ms)
+SM clock now / max (MHz): 2617 MHz, 3090 MHz

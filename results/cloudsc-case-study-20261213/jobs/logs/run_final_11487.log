@@ -1,0 +1,18 @@
+cache_env: FAST_SCRATCH unset, model weights load from $SCRATCH (/scratch/users/ksevdari); set it in experiments/site.env or HPCAGENT_BENCH_SITE_ENV to the site's flash tier
+
+=== 19:35:34 0. files
+acbc74ceaea168e4e467c627658dd730  /home/ksevdari/play/cloudsc_monolith_triton_chunked.py
+5401e1b4a774d684b5eeadc2699b2b42  /home/ksevdari/play/cloudsc_monolith_persistent_regcap.py
+a5a872acbfd59ed715c8ee084f5c6d68  /home/ksevdari/play/cloudsc_monolith_triton_new.py
+15b82014fea2740c2bcab9c3e6d2266e  /home/ksevdari/play/cloudsc_monolith_skip.py
+
+=== 19:35:34 1. four versions at XL, interleaved, 3 rounds
+BLOCK= 32 warps=1: median   627.33 ms over 5 runs (21.8x the bound, 25.9 ns per column-level), first call    2.4s incl. compile; regs 255 spills 36
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   515.94 ms over 5 runs (17.9x the bound, 21.3 ns per column-level), first call    2.3s incl. compile; regs 255 spills 38
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   484.70 ms over 5 runs (16.9x the bound, 20.0 ns per column-level), first call    2.2s incl. compile; regs 255 spills 48
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   418.56 ms over 5 runs (14.6x the bound, 17.3 ns per column-level), first call    2.1s incl. compile; regs 255 spills 48
+BLOCK= 32 warps=1: median   627.23 ms over 5 runs (21.8x the bound, 25.9 ns per column-level), first call    2.3s incl. compile; regs 255 spills 36
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   516.03 ms over 5 runs (17.9x the bound, 21.3 ns per column-level), first call    2.2s incl. compile; regs 255 spills 38
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   484.53 ms over 5 runs (16.8x the bound, 20.0 ns per column-level), first call    2.2s incl. compile; regs 255 spills 48
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   418.67 ms over 5 runs (14.6x the bound, 17.3 ns per column-level), first call    2.1s incl. compile; regs 255 spills 48
+[2026-12-09T19:40:01.797] error: *** JOB 11487 ON studgpu-node01 CANCELLED AT 2026-12-09T19:40:01 DUE to SIGNAL Terminated ***

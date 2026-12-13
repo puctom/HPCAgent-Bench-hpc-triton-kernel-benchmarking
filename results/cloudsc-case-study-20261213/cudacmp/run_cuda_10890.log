@@ -1,0 +1,49 @@
+
+=== 10:58:00 0. toolchain
+Cuda compilation tools, release 13.4, V13.4.92
+Build cuda_13.4.r13.4/compiler.38855100_0
+NVIDIA GeForce RTX 5060 Ti, 16311 MiB
+
+=== 10:58:00 1. build (ECMWF's flags, FP64, sm_120)
+building cuda
+nvlink info    : used 128 registers, used 0 barriers, 43840 stack, 0 bytes smem, 0 bytes lmem
+building cuda-hoist
+nvlink info    : used 128 registers, used 0 barriers, 304 stack, 0 bytes smem, 0 bytes lmem
+building cuda-k-caching
+nvlink info    : used 128 registers, used 0 barriers, 496 stack, 0 bytes smem, 0 bytes lmem
+building cuda-opt
+nvlink info    : used 128 registers, used 1 barriers, 424 stack, 0 bytes smem, 0 bytes lmem
+total 8627
+drwxr-xr-x 2 ksevdari ksevdari-group       4 Dec  9 10:59 .
+drwxr-xr-x 9 ksevdari ksevdari-group      11 Dec  9 10:58 ..
+-rwxr-xr-x 1 ksevdari ksevdari-group 2550096 Dec  9 10:58 dwarf-cloudsc-c-cuda
+-rwxr-xr-x 1 ksevdari ksevdari-group 2169840 Dec  9 10:58 dwarf-cloudsc-c-cuda-hoist
+-rwxr-xr-x 1 ksevdari ksevdari-group 1956232 Dec  9 10:58 dwarf-cloudsc-c-cuda-k-caching
+-rwxr-xr-x 1 ksevdari ksevdari-group 2157072 Dec  9 10:59 dwarf-cloudsc-c-cuda-opt
+
+=== 10:59:06 2. correctness against ECMWF's reference (first run of each variant keeps the validation table)
+built: cuda cuda-hoist cuda-k-caching cuda-opt
+
+=== 10:59:06 3. timing: 5 runs per variant, NPROMA (threads per block) 64 and 128, 131072 columns
+          1    131072    131072      2048        64   -1 :       4622      3539     28357 TOTAL
+          1    131072    131072      1024       128   -1 :       4799      3409     27311 TOTAL
+          1    131072    131072      2048        64   -1 :       4451      3675     29446 TOTAL
+          1    131072    131072      1024       128   -1 :       4793      3412     27342 TOTAL
+          1    131072    131072      2048        64   -1 :       4493      3641     29172 TOTAL
+          1    131072    131072      1024       128   -1 :       4634      3530     28283 TOTAL
+          1    131072    131072      2048        64   -1 :       4650      3518     28187 TOTAL
+          1    131072    131072      1024       128   -1 :       4811      3400     27243 TOTAL
+variant          nproma  median ms  ns/col-level  runs
+cuda                 64       4554        282.47  5
+cuda                128       4671        289.73  5
+cuda-hoist           64       4501        279.19  5
+cuda-hoist          128       4793        297.30  5
+cuda-k-caching       64       4669        289.61  5
+cuda-k-caching      128       4634        287.44  5
+cuda-opt             64       4650        288.43  5
+cuda-opt            128       4679        290.23  5
+
+=== 11:06:36 4. Nsight Compute: plain and k-caching variants, NPROMA 128 (application replay)
+
+=== 11:31:19 done
+packed ~/play/cudacmp/cuda_results.tgz

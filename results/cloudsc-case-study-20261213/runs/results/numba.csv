@@ -1,0 +1,2 @@
+label,version,preset,columns,threads,median_ms,min_ms,reps,first_call_s
+numba,numba,XL,318400,3,18368.2,18189.5,3,18.5

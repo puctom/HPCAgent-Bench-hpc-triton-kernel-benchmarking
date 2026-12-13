@@ -1,0 +1,1 @@
+/var/spool/slurm/d/job11492/slurm_script: line 53: ncu: command not found

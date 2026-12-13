@@ -1,0 +1,2 @@
+name, memory.total [MiB], clocks.max.sm [MHz]
+NVIDIA GeForce RTX 5060 Ti, 16311 MiB, 3090 MHz

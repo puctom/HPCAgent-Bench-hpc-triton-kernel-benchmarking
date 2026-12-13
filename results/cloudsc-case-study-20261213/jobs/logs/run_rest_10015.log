@@ -1,0 +1,724 @@
+cache_env: FAST_SCRATCH unset, model weights load from $SCRATCH (/scratch/users/ksevdari); set it in experiments/site.env or HPCAGENT_BENCH_SITE_ENV to the site's flash tier
+
+=== 17:14:09 0. check the files
+all files present
+
+=== 17:14:12 1. size sweep: 16-launch version vs persistent, S to XL
+scratch cap 0.50 GiB: 1 launch(es) of up to 4 blocks
+preset S: 256 columns, float64, inputs ready in 1s on cuda
+GPU memory: 0.1 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 0.0 ms
+
+BLOCK= 32 warps=1: median     7.61 ms over 5 runs (329.3x the bound, 391.4 ns per column-level), first call  100.9s incl. compile; regs 255 spills 36
+persistent version: one launch, each program loops over tiles
+preset S: 256 columns, float64, inputs ready in 1s on cuda
+GPU memory: 0.1 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 0.0 ms
+
+Traceback (most recent call last):
+  File "/home/ksevdari/play/probe_monolith.py", line 173, in <module>
+    main()
+  File "/home/ksevdari/play/probe_monolith.py", line 127, in main
+    run()
+  File "/home/ksevdari/play/probe_monolith.py", line 97, in run
+    tri.cloudsc_monolith(*work, PTSPHY, KLEV, nblocks)
+  File "/home/ksevdari/play/cloudsc_monolith_persistent.py", line 2021, in cloudsc_monolith
+    cloudsc_monolith_kernel[(nprog,)](
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 374, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 757, in run
+    kernel = self._do_compile(key, signature, device, constexprs, options, attrs, warmup)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 902, in _do_compile
+    kernel = self.compile(src, target=target, options=options.__dict__)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 307, in compile
+    module = src.make_ir(target, options, codegen_fns, module_map, context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 80, in make_ir
+    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+triton.compiler.errors.CompilationError: at 157:8:
+    for t in range(pid, ntiles, tl.num_programs(0)):
+        ib = t // G
+        jl = (t % G) * BLOCK + tl.arange(0, BLOCK)
+        # prologue: first guesses, the negative-condensate tidy and the saturation fields of every level
+        for jk in range(0, levels):
+            tl.store(ws + (32 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (33 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (34 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (35 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (36 * levels + (jk)) * cw + lc, zero)
+        tl.store(prainfrac_toprfz + ib * KLON + jl, zero)
+        for jk in range(0, klev):
+        ^
+AssertionError("Loop-carried variable t has initial type int32 but is re-assigned to <['32'], fp64> in loop! Please make sure that the type stays consistent.")
+scratch cap 0.50 GiB: 3 launch(es) of up to 311 blocks
+preset M: 53056 columns, float64, inputs ready in 2s on cuda
+GPU memory: 2.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 4.8 ms
+
+BLOCK= 32 warps=1: median   101.49 ms over 5 runs (21.2x the bound, 25.2 ns per column-level), first call    1.7s incl. compile; regs 255 spills 36
+persistent version: one launch, each program loops over tiles
+preset M: 53056 columns, float64, inputs ready in 2s on cuda
+GPU memory: 2.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 4.8 ms
+
+Traceback (most recent call last):
+  File "/home/ksevdari/play/probe_monolith.py", line 173, in <module>
+    main()
+  File "/home/ksevdari/play/probe_monolith.py", line 127, in main
+    run()
+  File "/home/ksevdari/play/probe_monolith.py", line 97, in run
+    tri.cloudsc_monolith(*work, PTSPHY, KLEV, nblocks)
+  File "/home/ksevdari/play/cloudsc_monolith_persistent.py", line 2021, in cloudsc_monolith
+    cloudsc_monolith_kernel[(nprog,)](
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 374, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 757, in run
+    kernel = self._do_compile(key, signature, device, constexprs, options, attrs, warmup)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 902, in _do_compile
+    kernel = self.compile(src, target=target, options=options.__dict__)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 307, in compile
+    module = src.make_ir(target, options, codegen_fns, module_map, context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 80, in make_ir
+    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+triton.compiler.errors.CompilationError: at 157:8:
+    for t in range(pid, ntiles, tl.num_programs(0)):
+        ib = t // G
+        jl = (t % G) * BLOCK + tl.arange(0, BLOCK)
+        # prologue: first guesses, the negative-condensate tidy and the saturation fields of every level
+        for jk in range(0, levels):
+            tl.store(ws + (32 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (33 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (34 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (35 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (36 * levels + (jk)) * cw + lc, zero)
+        tl.store(prainfrac_toprfz + ib * KLON + jl, zero)
+        for jk in range(0, klev):
+        ^
+AssertionError("Loop-carried variable t has initial type int32 but is re-assigned to <['32'], fp64> in loop! Please make sure that the type stays consistent.")
+scratch cap 0.50 GiB: 10 launch(es) of up to 311 blocks
+preset L: 185728 columns, float64, inputs ready in 6s on cuda
+GPU memory: 7.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 16.8 ms
+
+BLOCK= 32 warps=1: median   349.76 ms over 5 runs (20.8x the bound, 24.8 ns per column-level), first call    2.0s incl. compile; regs 255 spills 36
+persistent version: one launch, each program loops over tiles
+preset L: 185728 columns, float64, inputs ready in 6s on cuda
+GPU memory: 7.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 16.8 ms
+
+Traceback (most recent call last):
+  File "/home/ksevdari/play/probe_monolith.py", line 173, in <module>
+    main()
+  File "/home/ksevdari/play/probe_monolith.py", line 127, in main
+    run()
+  File "/home/ksevdari/play/probe_monolith.py", line 97, in run
+    tri.cloudsc_monolith(*work, PTSPHY, KLEV, nblocks)
+  File "/home/ksevdari/play/cloudsc_monolith_persistent.py", line 2021, in cloudsc_monolith
+    cloudsc_monolith_kernel[(nprog,)](
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 374, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 757, in run
+    kernel = self._do_compile(key, signature, device, constexprs, options, attrs, warmup)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 902, in _do_compile
+    kernel = self.compile(src, target=target, options=options.__dict__)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 307, in compile
+    module = src.make_ir(target, options, codegen_fns, module_map, context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 80, in make_ir
+    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+triton.compiler.errors.CompilationError: at 157:8:
+    for t in range(pid, ntiles, tl.num_programs(0)):
+        ib = t // G
+        jl = (t % G) * BLOCK + tl.arange(0, BLOCK)
+        # prologue: first guesses, the negative-condensate tidy and the saturation fields of every level
+        for jk in range(0, levels):
+            tl.store(ws + (32 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (33 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (34 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (35 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (36 * levels + (jk)) * cw + lc, zero)
+        tl.store(prainfrac_toprfz + ib * KLON + jl, zero)
+        for jk in range(0, klev):
+        ^
+AssertionError("Loop-carried variable t has initial type int32 but is re-assigned to <['32'], fp64> in loop! Please make sure that the type stays consistent.")
+scratch cap 0.50 GiB: 16 launch(es) of up to 311 blocks
+preset XL: 318400 columns, float64, inputs ready in 9s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1: median   603.53 ms over 5 runs (21.0x the bound, 24.9 ns per column-level), first call    2.1s incl. compile; regs 255 spills 36
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 9s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+Traceback (most recent call last):
+  File "/home/ksevdari/play/probe_monolith.py", line 173, in <module>
+    main()
+  File "/home/ksevdari/play/probe_monolith.py", line 127, in main
+    run()
+  File "/home/ksevdari/play/probe_monolith.py", line 97, in run
+    tri.cloudsc_monolith(*work, PTSPHY, KLEV, nblocks)
+  File "/home/ksevdari/play/cloudsc_monolith_persistent.py", line 2021, in cloudsc_monolith
+    cloudsc_monolith_kernel[(nprog,)](
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 374, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 757, in run
+    kernel = self._do_compile(key, signature, device, constexprs, options, attrs, warmup)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 902, in _do_compile
+    kernel = self.compile(src, target=target, options=options.__dict__)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 307, in compile
+    module = src.make_ir(target, options, codegen_fns, module_map, context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 80, in make_ir
+    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+triton.compiler.errors.CompilationError: at 157:8:
+    for t in range(pid, ntiles, tl.num_programs(0)):
+        ib = t // G
+        jl = (t % G) * BLOCK + tl.arange(0, BLOCK)
+        # prologue: first guesses, the negative-condensate tidy and the saturation fields of every level
+        for jk in range(0, levels):
+            tl.store(ws + (32 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (33 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (34 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (35 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (36 * levels + (jk)) * cw + lc, zero)
+        tl.store(prainfrac_toprfz + ib * KLON + jl, zero)
+        for jk in range(0, klev):
+        ^
+AssertionError("Loop-carried variable t has initial type int32 but is re-assigned to <['32'], fp64> in loop! Please make sure that the type stays consistent.")
+
+=== 17:17:41 2. register cap at XL: none / 168 / 128 (8 / 12 / 16 warps per SM)
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 9s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   495.40 ms over 5 runs (17.2x the bound, 20.5 ns per column-level), first call  105.6s incl. compile; regs 255 spills 38
+BLOCK= 32 warps=1 per-SM=12 (432 programs, scratch 355 MiB) maxnreg=168: median   498.78 ms over 5 runs (17.3x the bound, 20.6 ns per column-level), first call  106.9s incl. compile; regs 168 spills 130, checksums vs first variant differ by 0.0e+00
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 473 MiB) maxnreg=128: median   497.35 ms over 5 runs (17.3x the bound, 20.6 ns per column-level), first call  115.2s incl. compile; regs 128 spills 178, checksums vs first variant differ by 0.0e+00
+
+=== 17:24:05 3. column grouping in the persistent kernel at XL
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+Traceback (most recent call last):
+  File "/home/ksevdari/play/probe_monolith.py", line 173, in <module>
+    main()
+  File "/home/ksevdari/play/probe_monolith.py", line 127, in main
+    run()
+  File "/home/ksevdari/play/probe_monolith.py", line 97, in run
+    tri.cloudsc_monolith(*work, PTSPHY, KLEV, nblocks)
+  File "/home/ksevdari/play/cloudsc_monolith_persistent.py", line 2021, in cloudsc_monolith
+    cloudsc_monolith_kernel[(nprog,)](
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 374, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 757, in run
+    kernel = self._do_compile(key, signature, device, constexprs, options, attrs, warmup)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 902, in _do_compile
+    kernel = self.compile(src, target=target, options=options.__dict__)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 307, in compile
+    module = src.make_ir(target, options, codegen_fns, module_map, context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 80, in make_ir
+    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+triton.compiler.errors.CompilationError: at 157:8:
+    for t in range(pid, ntiles, tl.num_programs(0)):
+        ib = t // G
+        jl = (t % G) * BLOCK + tl.arange(0, BLOCK)
+        # prologue: first guesses, the negative-condensate tidy and the saturation fields of every level
+        for jk in range(0, levels):
+            tl.store(ws + (32 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (33 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (34 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (35 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (36 * levels + (jk)) * cw + lc, zero)
+        tl.store(prainfrac_toprfz + ib * KLON + jl, zero)
+        for jk in range(0, klev):
+        ^
+AssertionError("Loop-carried variable t has initial type int32 but is re-assigned to <['32'], fp64> in loop! Please make sure that the type stays consistent.")
+
+=== 17:24:23 4. precision: fp32 against fp64 at M
+Traceback (most recent call last):
+  File "/home/ksevdari/play/precision_check.py", line 91, in <module>
+    main()
+  File "/home/ksevdari/play/precision_check.py", line 63, in main
+    m64.cloudsc_monolith(*x64, PTSPHY, KLEV, nblocks)
+  File "/home/ksevdari/play/cloudsc_monolith_persistent.py", line 2021, in cloudsc_monolith
+    cloudsc_monolith_kernel[(nprog,)](
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 374, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 757, in run
+    kernel = self._do_compile(key, signature, device, constexprs, options, attrs, warmup)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 902, in _do_compile
+    kernel = self.compile(src, target=target, options=options.__dict__)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 307, in compile
+    module = src.make_ir(target, options, codegen_fns, module_map, context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/users/ksevdari/hb-venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 80, in make_ir
+    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+triton.compiler.errors.CompilationError: at 157:8:
+    for t in range(pid, ntiles, tl.num_programs(0)):
+        ib = t // G
+        jl = (t % G) * BLOCK + tl.arange(0, BLOCK)
+        # prologue: first guesses, the negative-condensate tidy and the saturation fields of every level
+        for jk in range(0, levels):
+            tl.store(ws + (32 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (33 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (34 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (35 * levels + (jk)) * cw + lc, zero)
+            tl.store(ws + (36 * levels + (jk)) * cw + lc, zero)
+        tl.store(prainfrac_toprfz + ib * KLON + jl, zero)
+        for jk in range(0, klev):
+        ^
+AssertionError("Loop-carried variable t has initial type int32 but is re-assigned to <['32'], fp64> in loop! Please make sure that the type stays consistent.")
+
+=== 17:24:31 5. speed: fp32 at XL, programs per SM 8 / 16 / 32
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 11s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 118 MiB): median    56.42 ms over 5 runs (3.9x the bound, 2.3 ns per column-level), first call  105.9s incl. compile; regs 168 spills 4
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    55.81 ms over 5 runs (3.9x the bound, 2.3 ns per column-level), first call    0.1s incl. compile; no new compile, checksums vs first variant differ by 0.0e+00
+BLOCK= 32 warps=1 per-SM=32 (1152 programs, scratch 473 MiB): median    54.40 ms over 5 runs (3.8x the bound, 2.2 ns per column-level), first call    0.1s incl. compile; no new compile, checksums vs first variant differ by 0.0e+00
+
+=== 17:27:28 6. Nsight Compute: fp32 kernel at XL
+==PROF== Connected to process 3159940 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 1
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.49 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    4.3s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3159940
+==PROF== Connected to process 3160045 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 2
+
+==WARNING== Launching the workload is taking more time than expected. If this continues to hang, terminate the profile and re-try by profiling the range of all related launches using '--replay-mode app-range'. See https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#replay for more details.
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.89 ms over 1 runs (4.0x the bound, 2.4 ns per column-level), first call    6.8s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3160045
+==PROF== Connected to process 3160288 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 3
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.51 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3160288
+==PROF== Connected to process 3160516 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 4
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.84 ms over 1 runs (4.0x the bound, 2.3 ns per column-level), first call    4.2s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3160516
+==PROF== Connected to process 3160880 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 5
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.08 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    4.2s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3160880
+==PROF== Connected to process 3161140 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 6
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.24 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3161140
+==PROF== Connected to process 3161289 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 7
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.30 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3161289
+==PROF== Connected to process 3161453 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 8
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.64 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3161453
+==PROF== Connected to process 3161563 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 9
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.60 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3161563
+==PROF== Connected to process 3161708 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 10
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.30 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3161708
+==PROF== Connected to process 3162004 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 11
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.31 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3162004
+==PROF== Connected to process 3162223 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 12
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    57.03 ms over 1 runs (4.0x the bound, 2.4 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3162223
+==PROF== Connected to process 3162460 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 13
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.51 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.8s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3162460
+==PROF== Connected to process 3162577 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 14
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.86 ms over 1 runs (4.0x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3162577
+==PROF== Connected to process 3162700 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 15
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.67 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3162700
+==PROF== Connected to process 3162787 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 16
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.16 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3162787
+==PROF== Connected to process 3162954 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 17
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.88 ms over 1 runs (4.0x the bound, 2.4 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3162954
+==PROF== Connected to process 3163108 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 18
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.73 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3163108
+==PROF== Connected to process 3163440 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 19
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.61 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3163440
+==PROF== Connected to process 3163563 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 20
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.52 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3163563
+==PROF== Connected to process 3163673 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 21
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 13s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.39 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3163673
+==PROF== Connected to process 3163936 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 22
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.63 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3163936
+==PROF== Connected to process 3164052 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 23
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.09 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.8s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3164052
+==PROF== Connected to process 3164330 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 24
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.54 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3164330
+==PROF== Connected to process 3164575 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 25
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.69 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3164575
+==PROF== Connected to process 3164885 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 26
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.12 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3164885
+==PROF== Connected to process 3165050 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 27
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.75 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3165050
+==PROF== Connected to process 3165430 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 28
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.46 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3165430
+==PROF== Connected to process 3165845 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 29
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.72 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3165845
+==PROF== Connected to process 3166097 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 30
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 13s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.45 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3166097
+==PROF== Connected to process 3166247 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 31
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.20 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3166247
+==PROF== Connected to process 3166333 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 32
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.95 ms over 1 runs (4.0x the bound, 2.4 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3166333
+==PROF== Connected to process 3166455 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 33
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.54 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3166455
+==PROF== Connected to process 3166536 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 34
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.57 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3166536
+==PROF== Connected to process 3166665 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 35
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.17 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3166665
+==PROF== Connected to process 3166787 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 36
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.83 ms over 1 runs (4.0x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3166787
+==PROF== Connected to process 3167065 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 37
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.75 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3167065
+==PROF== Connected to process 3167338 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 38
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.27 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.6s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3167338
+==PROF== Connected to process 3167390 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 39
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.57 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    5.5s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3167390
+==PROF== Connected to process 3167562 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 40
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.16 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3167562
+==PROF== Connected to process 3167735 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 41
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.58 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.7s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3167735
+==PROF== Connected to process 3167923 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 42
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.39 ms over 1 runs (3.9x the bound, 2.3 ns per column-level), first call    2.8s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3167923
+==PROF== Connected to process 3168115 (/usr/bin/python3.12)
+==PROF== Profiling "cloudsc_monolith_kernel": Application replay pass 43
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float32, inputs ready in 12s on cuda
+GPU memory: 6.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 14.4 ms
+
+BLOCK= 32 warps=1 per-SM=16 (576 programs, scratch 237 MiB): median    56.88 ms over 1 runs (4.0x the bound, 2.4 ns per column-level), first call    3.3s incl. compile; regs 168 spills 4
+==PROF== Disconnected from process 3168115
+==PROF== Creating report from application replay data: 0%................100%
+==PROF== Report: /home/ksevdari/play/results/fp32_xl.ncu-repz
+
+=== 17:48:03 done
+total 41437
+drwxr-xr-x 2 ksevdari ksevdari-group       14 Dec  8 17:47 .
+drwxr-xr-x 4 ksevdari ksevdari-group       16 Dec  8 17:14 ..
+-rw-r--r-- 1 ksevdari ksevdari-group   194427 Dec  8 17:06 chunked_m_raw.csv
+-rw-r--r-- 1 ksevdari ksevdari-group 17017845 Dec  8 17:47 fp32_xl.ncu-repz
+-rw-r--r-- 1 ksevdari ksevdari-group   466219 Dec  8 17:47 fp32_xl_details.csv
+-rw-r--r-- 1 ksevdari ksevdari-group   193700 Dec  8 17:48 fp32_xl_raw.csv
+-rw-r--r-- 1 ksevdari ksevdari-group       94 Dec  8 16:40 gpu.txt
+-rw-r--r-- 1 ksevdari ksevdari-group      121 Dec  8 17:06 numba.csv
+-rw-r--r-- 1 ksevdari ksevdari-group 16372424 Dec  8 17:04 persistent_xl.ncu-repz
+-rw-r--r-- 1 ksevdari ksevdari-group   465850 Dec  8 17:06 persistent_xl_details.csv
+-rw-r--r-- 1 ksevdari ksevdari-group   194255 Dec  8 17:06 persistent_xl_raw.csv
+-rw-r--r-- 1 ksevdari ksevdari-group   124962 Dec  8 17:06 persistent_xl_source_python.csv
+-rw-r--r-- 1 ksevdari ksevdari-group  7397238 Dec  8 17:06 persistent_xl_source_sass.csv
+-rw-r--r-- 1 ksevdari ksevdari-group        0 Dec  8 17:24 precision_m.txt
+-rw-r--r-- 1 ksevdari ksevdari-group      454 Dec  8 17:24 regcap.csv
+-rw-r--r-- 1 ksevdari ksevdari-group      737 Dec  8 17:27 timings.csv
+packed ~/play/results2.tgz

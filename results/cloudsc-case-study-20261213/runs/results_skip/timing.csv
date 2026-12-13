@@ -1,0 +1,7 @@
+label,version,dtype,preset,columns,block,warps,per_sm,programs,launches,median_ms,min_ms,reps,ns_per_column_level,bound_ms,regs,spills,first_call_s,maxnreg
+current,persistent,float64,XL,318400,32,1,8,288,1,465.637,465.182,5,19.242,28.758,255,48,2.2,
+skip,persistent,float64,XL,318400,32,1,8,288,1,402.041,401.659,5,16.614,28.758,255,48,182.3,
+current,persistent,float64,XL,318400,32,1,8,288,1,465.41,465.114,5,19.233,28.758,255,48,2.0,
+skip,persistent,float64,XL,318400,32,1,8,288,1,402.216,401.574,5,16.622,28.758,255,48,2.0,
+current,persistent,float64,XL,318400,32,1,8,288,1,465.5,465.329,5,19.237,28.758,255,48,2.0,
+skip,persistent,float64,XL,318400,32,1,8,288,1,402.1,401.958,5,16.617,28.758,255,48,2.1,

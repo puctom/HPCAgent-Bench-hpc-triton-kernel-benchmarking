@@ -1,0 +1,6 @@
+cache_env: FAST_SCRATCH unset, model weights load from $SCRATCH (/scratch/users/ksevdari); set it in experiments/site.env or HPCAGENT_BENCH_SITE_ENV to the site's flash tier
+
+=== 15:28:16 0. apply the harness fix
+klejdi/cloudsc-persistent-safediv
+error: can't open patch '/home/ksevdari/play/harness_release.patch': No such file or directory
+the patch does not apply to this version

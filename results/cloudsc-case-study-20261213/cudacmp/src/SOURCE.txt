@@ -1,0 +1,3 @@
+These files are ECMWF's CUDA C versions of CLOUDSC, copied unchanged from
+https://github.com/ecmwf-ifs/dwarf-p-cloudsc (commit f7ba9f85ebd91c710496c680db037f3d46f8e82b, src/cloudsc_cuda),
+Apache License 2.0 (see LICENSE). Only the build (build.sh) and the HDF5 stand-in (../h5shim) are ours.

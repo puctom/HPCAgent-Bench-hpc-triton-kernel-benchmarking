@@ -1,0 +1,9 @@
+variant          nproma  median ms  ns/col-level  runs
+cuda                 64       4554        282.47  5
+cuda                128       4671        289.73  5
+cuda-hoist           64       4501        279.19  5
+cuda-hoist          128       4793        297.30  5
+cuda-k-caching       64       4669        289.61  5
+cuda-k-caching      128       4634        287.44  5
+cuda-opt             64       4650        288.43  5
+cuda-opt            128       4679        290.23  5

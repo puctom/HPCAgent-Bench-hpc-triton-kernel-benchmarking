@@ -1,0 +1,12 @@
+cloudsc_monolith_persistent_divhot.py: bit-identical on all 21 outputs
+cloudsc_monolith_persistent_divall.py: DIFFERS
+    tendency_loc_t: 4 cells differ, max 1.56e-17
+    tendency_loc_q: 1 cells differ, max 1.73e-20
+    tendency_loc_a: 1 cells differ, max 1.66e-17
+    tendency_loc_cld: 5 cells differ, max 6.25e-21
+    pfsqlf: 42 cells differ, max 1.73e-18
+    pfsqif: 16 cells differ, max 1.08e-19
+    pfsqrf: 40 cells differ, max 1.73e-18
+    pfsqsf: 17 cells differ, max 2.17e-19
+    pfplsn: 1 cells differ, max 3.39e-21
+    pfhpsn: 1 cells differ, max 7.11e-15

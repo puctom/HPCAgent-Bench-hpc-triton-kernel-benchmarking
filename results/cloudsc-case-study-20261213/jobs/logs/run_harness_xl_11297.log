@@ -1,0 +1,6 @@
+cache_env: FAST_SCRATCH unset, model weights load from $SCRATCH (/scratch/users/ksevdari); set it in experiments/site.env or HPCAGENT_BENCH_SITE_ENV to the site's flash tier
+
+=== 15:29:07 0. apply the harness fix
+klejdi/cloudsc-persistent-safediv
+error: No valid patches in input (allow with "--allow-empty")
+the patch does not apply to this version

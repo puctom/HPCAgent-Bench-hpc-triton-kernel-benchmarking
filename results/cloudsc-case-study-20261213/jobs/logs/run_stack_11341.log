@@ -1,0 +1,84 @@
+cache_env: FAST_SCRATCH unset, model weights load from $SCRATCH (/scratch/users/ksevdari); set it in experiments/site.env or HPCAGENT_BENCH_SITE_ENV to the site's flash tier
+
+=== 16:32:12 0. check the files
+acbc74ceaea168e4e467c627658dd730  /home/ksevdari/play/cloudsc_monolith_triton_chunked.py
+5401e1b4a774d684b5eeadc2699b2b42  /home/ksevdari/play/cloudsc_monolith_persistent_regcap.py
+a5a872acbfd59ed715c8ee084f5c6d68  /home/ksevdari/play/cloudsc_monolith_triton_new.py
+a90b87cab774980d70c2355c6b7c3af7  /home/ksevdari/play/probe_monolith.py
+name, clocks.max.sm [MHz], temperature.gpu
+NVIDIA GeForce RTX 5060 Ti, 3090 MHz, 27
+
+=== 16:32:12 round 1: 16 launches
+scratch cap 0.50 GiB: 16 launch(es) of up to 311 blocks
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1: median   628.21 ms over 5 runs (21.8x the bound, 26.0 ns per column-level), first call    2.4s incl. compile; regs 255 spills 36
+
+=== 16:32:45 round 1: 1 launch
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   516.11 ms over 5 runs (17.9x the bound, 21.3 ns per column-level), first call    2.2s incl. compile; regs 255 spills 38
+
+=== 16:33:16 round 1: 1 launch + safe division
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   484.77 ms over 5 runs (16.9x the bound, 20.0 ns per column-level), first call    2.2s incl. compile; regs 255 spills 48
+
+=== 16:33:47 round 2: 16 launches
+scratch cap 0.50 GiB: 16 launch(es) of up to 311 blocks
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1: median   630.96 ms over 5 runs (21.9x the bound, 26.1 ns per column-level), first call    2.4s incl. compile; regs 255 spills 36
+
+=== 16:34:20 round 2: 1 launch
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 11s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   516.08 ms over 5 runs (17.9x the bound, 21.3 ns per column-level), first call    2.3s incl. compile; regs 255 spills 38
+
+=== 16:34:53 round 2: 1 launch + safe division
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   484.80 ms over 5 runs (16.9x the bound, 20.0 ns per column-level), first call    2.2s incl. compile; regs 255 spills 48
+
+=== 16:35:24 round 3: 16 launches
+scratch cap 0.50 GiB: 16 launch(es) of up to 311 blocks
+preset XL: 318400 columns, float64, inputs ready in 11s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1: median   628.28 ms over 5 runs (21.8x the bound, 26.0 ns per column-level), first call    2.4s incl. compile; regs 255 spills 36
+
+=== 16:35:59 round 3: 1 launch
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   516.08 ms over 5 runs (17.9x the bound, 21.3 ns per column-level), first call    2.2s incl. compile; regs 255 spills 38
+
+=== 16:36:30 round 3: 1 launch + safe division
+persistent version: one launch, each program loops over tiles
+preset XL: 318400 columns, float64, inputs ready in 10s on cuda
+GPU memory: 12.2 of 15.6 GiB in use
+roofline lower bound (every array read/written once at 448 GB/s): 28.8 ms
+
+BLOCK= 32 warps=1 per-SM=8 (288 programs, scratch 237 MiB): median   484.68 ms over 5 runs (16.9x the bound, 20.0 ns per column-level), first call    2.2s incl. compile; regs 255 spills 48
+
+=== 16:37:02 done
+packed ~/play/results_stack.tgz

@@ -1,0 +1,26 @@
+53056 columns on cuda, both versions ran in 101s (incl. compile)
+
+output              max |fp64|   max error    rel. L2
+tendency_loc_t       3.394e-02   5.048e-01   1.90e-01
+tendency_loc_q       1.212e-05   5.655e-01   2.16e-01
+tendency_loc_a       2.000e-02   6.668e-01   3.63e-02
+tendency_loc_cld     3.836e-05   1.714e-01   6.25e-02
+plude                1.041e-03   1.291e-06   4.68e-07
+pcovptot             1.000e+00   9.000e-01   9.23e-02
+prainfrac_toprfz     1.000e+00   3.369e-07   4.06e-08
+pfsqlf               1.934e-02   1.114e-01   5.42e-02
+pfsqif               1.300e-02   6.076e-02   6.79e-02
+pfcqnng              5.587e-03   1.088e-06   5.39e-07
+pfcqlng              8.187e-03   1.084e-06   5.32e-07
+pfsqrf               1.610e-02   1.300e-01   5.60e-02
+pfsqsf               1.274e-02   6.200e-02   6.92e-02
+pfcqrng              7.977e-03   9.962e-07   5.30e-07
+pfcqsng              5.428e-03   1.119e-06   5.37e-07
+pfsqltur             4.024e-03   1.169e-06   9.36e-07
+pfsqitur             3.363e-03   1.276e-06   9.37e-07
+pfplsl               2.141e-03   2.752e-01   5.77e-03
+pfplsn               5.296e-04   2.469e-01   8.80e-03
+pfhpsl               5.354e+03   2.752e-01   5.77e-03
+pfhpsn               1.501e+03   2.469e-01   8.80e-03
+
+worst field: pcovptot (max error 9.00e-01 of the field's largest value)

@@ -1,0 +1,19 @@
+                                                   Triton (1 launch)          CUDA plain      CUDA k-caching
+time per column-level, profiled (ns)                           22.67               17.47               16.04
+warp instructions per warp-level                            23963.70             7245.80             7095.43
+  of which NOPs                                             12922.62              178.44              177.69
+  of which FP64                                              3608.41             2648.49             2513.00
+  of which local (stack/spill) loads+stores                    14.45              241.59              181.00
+  of which branches                                           779.23              586.36              580.18
+division slow-path calls per warp-level                        26.84               26.20               25.20
+FP64 lanes active per FP64 instruction (of 32)                 29.56               28.82               28.66
+warps per SM (achieved)                                         7.93               15.43               15.35
+cycles between a warp's instructions                           22.15              108.06              100.75
+  short scoreboard                                             11.40               85.61               86.58
+  fixed latency (wait)                                          8.33                1.27                1.28
+  long scoreboard (memory)                                      0.56               10.02                2.25
+  math pipe throttle                                            0.01                0.01                0.01
+  branch resolving                                              0.17                0.44                0.44
+  no instruction                                                0.56                0.36                0.39
+FP64 pipe busy (%)                                             86.29               83.55               86.43
+DRAM busy (%)                                                  14.07               25.14               10.59
