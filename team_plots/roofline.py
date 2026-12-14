@@ -112,7 +112,9 @@ def plot(
     fig, ax = plt.subplots(figsize=style.size(width, 0.7))
     ais = [r["ai"] for r in rows]
     perf = [r["gflops"] for r in rows]
-    lims = (min(ais) / 2.5, max(max(ais), ridge) * 2.5, min(perf) / 2.5, peak / 1e9 * 2.5)
+    # the x range always includes the ridge, so both roofs and the bend are visible even when every point lies
+    # to the right of it (otherwise the bandwidth roof and its label fall outside the axes)
+    lims = (min(min(ais), ridge) / 2.5, max(max(ais), ridge) * 2.5, min(perf) / 2.5, peak / 1e9 * 2.5)
     xs, roof = panel(ax, rows, color_of, lims, bw, peak, precision, fractions)
     if groups != [""]:
         for g in groups:
