@@ -1,5 +1,7 @@
 # DRAM traffic per call: provable lower bounds per kernel, a no-L2 model per version, and the measured
 # traffic (see TRAFFIC.md). Reads case_study.db and the profile exports; writes only its own outputs.
+# Measured = the whole-call range profile with warm caches (dram_*_bytes_call); the launch check uses each version's
+# kernel-by-kernel profile export (raw/profile/<job>/).
 
 import collections
 import csv
@@ -12,7 +14,6 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CS = ROOT / "case_study_data"
 DB = CS / "case_study.db"
-PROFILE_JOB = 15222  # default Nsight Compute job: its exports give the launch counts, the database its DRAM bytes
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from version_names import display_name  # noqa: E402
@@ -47,7 +48,8 @@ MF_N, MF_NNZ = 7_189_057, 192_100_033
 MF_I, MF_K2, MF_S = 101, 99, 2
 MF_V = MF_N * 8  # one fp64 vector
 MF_RO = (MF_N + 1) * 8  # row offsets (int64)
-MF_U = (MF_NNZ + MF_N) // 2  # v10: entries of the upper triangle incl. the diagonal (symmetric pattern)
+MF_U = (MF_NNZ + MF_N) // 2  # v10 on: entries of the upper triangle incl. the diagonal (symmetric pattern)
+HALF = ("v10", "v11", "v12")  # versions that store only the upper half
 DOT_BLOCK = 1024
 
 
@@ -87,7 +89,7 @@ def minife(label: str) -> Tally:
 
     for _ in range(MF_S):  # setup of each solve
         t.copy(v)  # p = x.clone()
-        if label in ("v9", "v10"):  # true residual: r = b - A x with fp64 values, and r.r
+        if label in ("v9",) + HALF:  # true residual: r = b - A x with fp64 values, and r.r
             rows = 64 if label == "v9" else 32
             mp = _cdiv(MF_N, rows)
             t.add("residual_spmv_kernel", r=ro + cols + MF_NNZ * 8 + 2 * v, w=v + mp * 8)
@@ -97,7 +99,7 @@ def minife(label: str) -> Tally:
             t.add("residual_kernel", r=2 * v, w=v)  # r = b - ap
             dot(v)  # r.r
         t.copy(v)  # p.copy_(r) at k = 1
-        if label == "v10":
+        if label in HALF:
             t.add("vectorized_elementwise", w=v)  # ap.zero_() (the half-storage SpMV accumulates into ap)
         t.copy(v)  # b.copy_(x) after the solve
     if label == "v9":  # 8 reliable updates: true residuals inside the iterations
@@ -105,16 +107,20 @@ def minife(label: str) -> Tally:
         for _ in range(8):
             t.add("residual_spmv_kernel", r=ro + cols + MF_NNZ * 8 + 2 * v, w=v + mp * 8)
             _total(t, mp)
-    if label == "v10":  # build the upper half once per call
+    if label in HALF:  # build the upper half once per call
         t.add("upper_split_kernel", r=ro + cols, w=2 * v)  # diagonal position and upper length per row
         t.add("vectorized_elementwise", w=ro)  # uoff = zeros(n + 1)
         t.add("DeviceScan", r=v, w=v)  # cumsum(ulen) -> uoff[1:]
         t.add("upper_copy_kernel", r=3 * v + MF_U * 4 + MF_U * 8, w=MF_U * 4 + MF_U * 8)
-    fused = label in ("v6", "v8", "v9", "v10")
+    fused = label in ("v6", "v8", "v9") + HALF
     for _ in range(MF_I):  # CG iterations
         if label == "v10":
             t.add("sym_spmv_kernel", r=ro + MF_U * 12 + v + v, w=v)  # p in, ap read-modify-write (atomics)
             dot(2 * v)  # p.ap
+        elif label in HALF:  # v11 on: p.ap partials from the SpMV itself (2 p.Up - p.Dp), 64 rows per program
+            mp = _cdiv(MF_N, 64)
+            t.add("sym_spmv_dot_kernel", r=ro + MF_U * 12 + v + v, w=v + mp * 8)
+            _total(t, mp)
         elif fused:
             rows = 64 if label == "v9" else 32
             mp = _cdiv(MF_N, rows)
@@ -123,7 +129,10 @@ def minife(label: str) -> Tally:
         else:
             t.add("spmv_kernel", r=ro + cols + vals + v, w=v)
             dot(2 * v)  # p.ap
-        if fused:
+        if label == "v12":
+            t.add("update_r_kernel", r=2 * v, w=v + m1024 * 8)  # r -= a ap, partials of r.r (x update deferred)
+            _total(t, m1024)
+        elif fused:
             t.add("update_xr_kernel", r=4 * v, w=2 * v + m1024 * 8)  # x += a p, r -= a ap, partials of r.r
             _total(t, m1024)
         else:
@@ -132,7 +141,12 @@ def minife(label: str) -> Tally:
     for _ in range(MF_K2):  # iterations k >= 2 start with the new direction
         if not fused:
             dot(v)  # r.r
-        t.add("update_p_kernel", r=2 * v, w=v + (v if label == "v10" else 0))  # v10 also zeroes ap
+        if label == "v12":  # x += a_old p, p = r + b p, ap = 0
+            t.add("update_xp_kernel", r=3 * v, w=3 * v)
+        else:
+            t.add("update_p_kernel", r=2 * v, w=v + (v if label in HALF else 0))  # half storage also zeroes ap
+    if label == "v12":
+        t.add("update_x_kernel", r=2 * v, w=v, times=MF_S)  # the last pending x step of each solve
     return t
 
 
@@ -539,17 +553,15 @@ def check(kernel: str, label: str, t: Tally, prof: collections.Counter) -> str:
 
 
 def main() -> None:
-    import argparse
-
-    ap = argparse.ArgumentParser(description="DRAM traffic bounds and measured traffic per case-study version.")
-    ap.add_argument("--profile-job", type=int, default=PROFILE_JOB,
-                    help="profile job for the launch counts and the measured DRAM bytes (default %(default)s)")
-    job = ap.parse_args().profile_job
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     out = CS / "figures"
     out.mkdir(exist_ok=True)
     rows = []
-    for kernel, label, kind in con.execute("SELECT kernel, label, kind FROM version ORDER BY ord"):
+    jobs = set()
+    for kernel, label, kind, job, pid in con.execute(
+            "SELECT kernel, label, kind, job_id, profile_id FROM version JOIN profile USING (version_id) ORDER BY ord"
+    ).fetchall():
+        jobs.add(job)
         prof = profile_launches(kernel, label, job)
         if kernel == "cloudsc_monolith":
             nprog = int(prof["__grid__"].strip("()").split(",")[0]) if label != "chunked" else 0
@@ -557,9 +569,9 @@ def main() -> None:
         else:
             t = MODELS[kernel](label)
         m = dict(con.execute(
-            "SELECT metric, value FROM profile_metric JOIN profile USING (profile_id) JOIN version USING (version_id)"
-            " WHERE kernel = ? AND label = ? AND gpu_kernel = '*' AND job_id = ?", (kernel, label, job)).fetchall())
-        mr, mw = m["dram_read_bytes"], m["dram_write_bytes"]
+            "SELECT metric, value FROM profile_metric WHERE profile_id = ? AND gpu_kernel = '*'", (pid,)).fetchall())
+        mr, mw = m["dram_read_bytes_call"], m["dram_write_bytes_call"]
+        cr, cw = m["dram_read_bytes"], m["dram_write_bytes"]
         rows.append({
             "kernel": kernel, "version": label, "name": display_name(kernel, label), "kind": kind,
             "unconditional_GB": round(unconditional(kernel) / GB, 4),
@@ -571,6 +583,9 @@ def main() -> None:
             "read_ratio": round(mr / t.r, 3), "write_ratio": round(mw / t.w, 3),
             "total_ratio": round((mr + mw) / (t.r + t.w), 3),
             "measured_over_unconditional": round((mr + mw) / unconditional(kernel), 2),
+            "measured_over_conditional": round((mr + mw) / conditional(kernel), 2),
+            "cold_read_GB": round(cr / GB, 4), "cold_write_GB": round(cw / GB, 4),
+            "profile_job": job,
             "launch_check": check(kernel, label, t, prof),
         })
     with open(out / "traffic_bounds.csv", "w", newline="") as f:
@@ -578,19 +593,19 @@ def main() -> None:
         w.writeheader()
         w.writerows(rows)
     lines = [
-        f"GB = 10^9 B per call. Lower bounds per kernel (section 2), no-L2 model per version (section 3), measured "
-        f"by Nsight Compute job {job} (section 4).",
+        "GB = 10^9 B per call. Lower bounds per kernel (section 2), no-L2 model per version (section 3), measured "
+        "by Nsight Compute over the whole call with warm caches (section 4).",
         "",
         "| kernel | version | name | **unconditional LB** | **conditional LB** | no-L2 model | measured read "
-        "| measured write | **measured** | measured / model | measured / uncond. LB |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| measured write | **measured** | measured / model | measured / uncond. LB | measured / cond. LB |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in rows:
         lines.append(
             f"| {r['kernel']} | {r['version']} | {r['name']} | **{r['unconditional_GB']:.3f}** "
             f"| **{r['conditional_GB']:.3f}** | {r['bound_GB']:.3f} | {r['measured_read_GB']:.3f} "
             f"| {r['measured_write_GB']:.3f} | **{r['measured_GB']:.3f}** | {r['total_ratio']:.2f} "
-            f"| {r['measured_over_unconditional']:.1f} |")
+            f"| {r['measured_over_unconditional']:.1f} | {r['measured_over_conditional']:.2f} |")
     table = "\n".join(lines)
     doc = pathlib.Path(__file__).with_name("TRAFFIC.md")
     text = doc.read_text()
@@ -600,6 +615,9 @@ def main() -> None:
     print(table)
     low = [f"{r['kernel']}/{r['version']}" for r in rows if r["measured_GB"] < r["unconditional_GB"]]
     print("measured below the unconditional bound:", ", ".join(low) or "none")
+    low = [f"{r['kernel']}/{r['version']}" for r in rows if r["measured_GB"] < r["conditional_GB"]]
+    print("measured below the conditional bound:", ", ".join(low) or "none")
+    print("kernel-by-kernel profile jobs (launch check):", ", ".join(map(str, sorted(jobs))))
     bad = [f"{r['kernel']}/{r['version']}: {r['launch_check']}" for r in rows if r["launch_check"]]
     print("\nlaunch-count check:", "all match" if not bad else "\n  " + "\n  ".join(bad))
     print(f"wrote {out / 'traffic_bounds.csv'} and the table in {doc}")

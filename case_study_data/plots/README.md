@@ -7,7 +7,7 @@ Run them from the repository root on a login node (no GPU needed).
 | Script | Writes |
 |---|---|
 | `make_plots.py [--out DIR]` | per kernel `<kernel>_runtime` and `<kernel>_roofline` (`.pdf`, `.png`, `.md` table, `.csv` input) in `case_study_data/figures/` |
-| `traffic_bounds.py [--profile-job JOB]` | `figures/traffic_bounds.csv` and the table in `TRAFFIC.md` |
+| `traffic_bounds.py` | `figures/traffic_bounds.csv` and the table in `TRAFFIC.md` |
 | `sptrsv_level_stats.py` | `sptrsv_level_stats.json`, per-level sums of the SpTRSV XL input that `traffic_bounds.py` needs (~1 min, CPU) |
 | `version_names.py` | nothing: the short display names of the versions labelled only `vN`; edit them there |
 
@@ -28,7 +28,8 @@ Run them from the repository root on a login node (no GPU needed).
 ## Roofline figures
 
 Measured points only: executed flops (fp64 or fp32 adds + muls + 2 x FMAs, thread level, all kernels of one call) and
-DRAM bytes (read + write) from the profile job, over the median call time. The profile job (15222) ran without
-`--cache-control none`, so Nsight flushed the L2 before every kernel: versions that keep data in the L2 between
-kernels get too many reads and too few writes, which puts some vloc points above the DRAM roof. `TRAFFIC.md` explains
-this and gives lower bounds of the traffic.
+DRAM bytes (read + write), over the median call time. Flops come from the kernel-by-kernel profile (jobs 15222,
+15479); bytes from the whole call profiled as one range with warm caches (`dram_*_bytes_call`, jobs 15463, 15480), so
+L2 reuse between kernels, late write-backs and device copies count as in the real run. The kernel-by-kernel bytes
+are not used: Nsight flushes the L2 before every kernel there, which put some vloc points above the DRAM roof.
+`TRAFFIC.md` compares the measured bytes with lower bounds and a per-version model.

@@ -2,15 +2,17 @@ Roofline: RTX 5060 Ti, fp64 peak 370 Gflop/s, DRAM 448 GB/s (G = 10^9)
 
 | label | group | ms (median) | time from | Gflop | GB | flop/B | Gflop/s | GB/s | % of roof |
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|
-| plain port |  | 15516.737 | CSV | 5105.00 | 401.73 | 12.7077 | 329.00 | 25.9 | 89% |
-| warp per row |  | 2272.346 | CSV | 205.57 | 399.37 | 0.5147 | 90.47 | 175.8 | 39% |
-| parallel dot |  | 1130.898 | CSV | 206.66 | 399.32 | 0.5175 | 182.74 | 353.1 | 79% |
-| int32 indices |  | 1061.767 | CSV | 178.26 | 322.16 | 0.5533 | 167.89 | 303.4 | 68% |
-| early fusion |  | 1231.214 | CSV | 224.36 | 306.87 | 0.7311 | 182.22 | 249.2 | 56% |
-| CSR-stream |  | 1527.666 | CSV | 255.75 | 322.31 | 0.7935 | 167.41 | 211.0 | 47% |
-| 8x4 lanes |  | 792.252 | CSV | 77.56 | 322.22 | 0.2407 | 97.89 | 406.7 | 91% |
-| fusion |  | 765.182 | CSV | 94.61 | 306.89 | 0.3083 | 123.64 | 401.1 | 90% |
-| fp32 values |  | 686.436 | CSV | 97.40 | 251.31 | 0.3876 | 141.89 | 366.1 | 82% |
-| symmetric half |  | 651.353 | CSV | 94.13 | 221.29 | 0.4254 | 144.51 | 339.7 | 76% |
+| plain port |  | 15516.737 | CSV | 5105.00 | 406.18 | 12.5682 | 329.00 | 26.2 | 89% |
+| warp per row |  | 2272.346 | CSV | 205.57 | 405.00 | 0.5076 | 90.47 | 178.2 | 40% |
+| parallel dot |  | 1130.898 | CSV | 206.66 | 403.15 | 0.5126 | 182.74 | 356.5 | 80% |
+| int32 indices |  | 1061.767 | CSV | 178.26 | 326.23 | 0.5464 | 167.89 | 307.3 | 69% |
+| early fusion |  | 1231.214 | CSV | 224.36 | 311.05 | 0.7213 | 182.22 | 252.6 | 56% |
+| CSR-stream |  | 1527.666 | CSV | 255.75 | 326.24 | 0.7839 | 167.41 | 213.6 | 48% |
+| 8x4 lanes |  | 792.252 | CSV | 77.56 | 326.21 | 0.2378 | 97.89 | 411.7 | 92% |
+| fusion |  | 765.182 | CSV | 94.61 | 311.03 | 0.3042 | 123.64 | 406.5 | 91% |
+| fp32 values |  | 686.436 | CSV | 97.40 | 255.56 | 0.3811 | 141.89 | 372.3 | 83% |
+| symmetric half |  | 651.353 | CSV | 94.13 | 225.61 | 0.4172 | 144.51 | 346.4 | 77% |
+| FMA lanes |  | 552.692 | CSV | 70.32 | 214.15 | 0.3283 | 127.22 | 387.5 | 86% |
+| deferred x |  | 538.169 | CSV | 71.68 | 208.47 | 0.3438 | 133.19 | 387.4 | 86% |
 
-MEASURED counts (Nsight Compute, job 15222, one call): flops = executed fp64 add + mul + 2 x FMA (thread level, all kernels of the call); bytes = DRAM read + write. Time: median of 3 jobs x 10 calls; whisker from the envelope of the per-job 95% CIs.
+MEASURED counts of one call: flops = executed fp64 add + mul + 2 x FMA (thread level, all kernels; Nsight Compute kernel by kernel, job 15222, 15479); bytes = DRAM read + write of the whole call with warm caches (range replay, caches not flushed, job 15463, 15480). Time: median of 3 jobs x 10 calls; whisker from the envelope of the per-job 95% CIs.

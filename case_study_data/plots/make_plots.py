@@ -54,7 +54,7 @@ OMIT = {("lavamd", "hecbench-cuda")}
 #: Roofline labels the automatic placement finds no spot for: {kernel: {label: (text, dx, dy)}}, offsets in points
 #: (roofline.py's text/dx/dy columns; text "-" draws no label, None the display name). Keyed by the version label.
 LABELS = {
-    "minife": {"v7": (None, 0, -18), "v8": (None, 8, -22)},  # None: the version's display name
+    "minife": {"v7": (None, 0, -18), "v8": (None, 8, -22), "v11": (None, -8, 43), "v12": (None, -5, 65)},  # None: the display name
     "qe_vloc_psi_k_acc": {  # five versions within a few pixels at ~3.7 flop/B: their labels as a column at ~11 flop/B
         "v8": (None, 41, -1),
         "v9": (None, 37, -7),
@@ -376,14 +376,25 @@ def runtime_figure(con: sqlite3.Connection, kernel: str, out: pathlib.Path, titl
     out.with_suffix(".md").write_text(md)
 
 
-# (executed flops in precision, DRAM bytes, tensor-pipe warp instructions) of the profiled call.
+# (executed flops in precision, DRAM bytes, tensor-pipe warp instructions) of the profiled call. Flops from the
+# kernel-by-kernel profile; bytes from the whole-call range profile with warm caches (the *_call metrics).
 def measured_counts(con: sqlite3.Connection, version_id: int, precision: str) -> tuple[float, float, float]:
     m = dict(con.execute(
         "SELECT metric, value FROM profile_metric JOIN profile USING (profile_id) "
         "WHERE version_id=? AND gpu_kernel='*'", (version_id,)).fetchall())
     p = precision
     flops = m[f"{p}_add"] + m[f"{p}_mul"] + 2 * m[f"{p}_fma"]
-    return flops, m["dram_read_bytes"] + m["dram_write_bytes"], m.get("tensor_inst", 0.0)
+    return flops, m["dram_read_bytes_call"] + m["dram_write_bytes_call"], m.get("tensor_inst", 0.0)
+
+
+# Slurm jobs behind a kernel's roofline counts: (kernel-by-kernel profile jobs, whole-call range profile jobs).
+def profile_jobs(con: sqlite3.Connection, kernel: str) -> tuple[str, str]:
+    kr = [str(j) for (j,) in con.execute(
+        "SELECT DISTINCT job_id FROM profile JOIN version USING (version_id) WHERE kernel=? ORDER BY job_id",
+        (kernel,))]
+    rng = sorted(d.name for d in (ROOT / "case_study_data" / "raw" / "profile_range").iterdir()
+                 if (d / kernel).is_dir())
+    return ", ".join(kr), ", ".join(rng)
 
 
 def roofline_figure(con: sqlite3.Connection, kernel: str, precision: str, out: pathlib.Path, title: str) -> None:
@@ -413,10 +424,12 @@ def roofline_figure(con: sqlite3.Connection, kernel: str, precision: str, out: p
     style.save(fig, out)
     plt.close(fig)
     md = roofline.table(rows, gpu, precision)
+    kr, rng = profile_jobs(con, kernel)
     md += (
-        f"\nMEASURED counts (Nsight Compute, job 15222, one call): flops = executed {precision} add + mul + 2 x FMA "
-        "(thread level, all kernels of the call); bytes = DRAM read + write. Time: median of 3 jobs x 10 calls; "
-        "whisker from the envelope of the per-job 95% CIs.\n"
+        f"\nMEASURED counts of one call: flops = executed {precision} add + mul + 2 x FMA (thread level, all kernels; "
+        f"Nsight Compute kernel by kernel, job {kr}); bytes = DRAM read + write of the whole call with warm caches "
+        f"(range replay, caches not flushed, job {rng}). Time: median of 3 jobs x 10 calls; whisker from the "
+        "envelope of the per-job 95% CIs.\n"
     )
     if notes:
         md += "\n" + "\n".join(f"- {n}" for n in notes) + "\n"

@@ -85,8 +85,9 @@ entries), an int32 index (v4 on) and an fp64 value per entry, plus the int64 row
 SpMVs at most one L2 survives, so each of the 103 SpMVs (2 initial residuals + 101 iterations) reads at least
 1,253.2 MB - 32 MiB, plus the unconditional input / output traffic: **128.9 GB per call**. The vectors (57.5 MB
 each, bigger than the L2) would add more, but how many a fused iteration must touch depends on the fusion, so they
-are left out: the bound stays a bound. v10 measures 221 GB (1.7x the bound). With fp32 values, as v9 stores them,
-the same bound would be 87.9 GB; v9 is mixed precision, so the fp64 bound is the one the versions are compared to.
+are left out: the bound stays a bound. v10 measures 225.6 GB (1.75x the bound), v12 208.5 GB (1.62x). With fp32
+values, as v9 stores them, the same bound would be 87.9 GB; v9 is mixed precision, so the fp64 bound is the one the
+versions are compared to.
 
 The unconditional bound puts every version of a kernel at the same x on a roofline (only the height differs): the
 distance to the roof is then how far a version is from what any implementation could reach. For miniFE that target
@@ -110,105 +111,108 @@ Measured / model therefore says what the L2 saved (below 1) or what re-reads cos
 - **Array sizes:** the XL inputs. miniFE and SpTRSV rows / nonzeros from the `work` table, vloc's from the benchmark's
   own `initialize()` (lda = 484,786, n = 481,178 used plane waves, 132^3 grid), the others from the benchmark
   manifests. Each kernel's section of the script lists them.
-- **Launch counts:** from the code, checked against the Nsight Compute export of every version (one row per GPU
-  launch): CG iterations, chunks, FFT passes and per-level launches all match. The precomputations of lavaMD's A, AIT
+- **Launch counts:** from the code, checked against the kernel-by-kernel Nsight Compute export of every version
+  (one row per GPU launch): CG iterations, chunks, FFT passes and per-level launches all match. The precomputations of lavaMD's A, AIT
   and AIT+B are counted per PyTorch operation (each operand read once, the result written once), because PyTorch
   fuses some operations into fewer launches.
 - **SpTRSV v0 / v1** launch once per level. Each launch reads only its rows, their row-pointer entries and the x
   entries they depend on. Exact sums over the 2,367 levels come from the real matrix and level schedule:
   `sptrsv_level_stats.py` -> `sptrsv_level_stats.json`.
 - **Bytes** are logical bytes (elements x element size), not 32-byte DRAM sectors. A scattered 8-byte read costs a
-  32-byte sector in reality, so gathers make the measured traffic higher than the model (SpTRSV v0 / v1).
+  32-byte sector in reality, so gathers that miss the L2 make the measured traffic higher than the model.
 
 ## 4. Reading the measured numbers
 
-The measured columns are Nsight Compute's DRAM bytes (`dram__bytes_op_read.sum`, `dram__bytes_op_write.sum`, all
-kernels of one call) from the profile job given above the table. Job 15222 ran `ncu` without `--cache-control`, so
-ncu flushed the L2 before every kernel. The read / write split against the no-L2 model shows what that does:
+The measured columns are Nsight Compute's DRAM bytes (`dram__bytes_op_read.sum`, `dram__bytes_op_write.sum`) of one
+whole timed call, profiled as one range with warm caches: `--replay-mode app-range --cache-control none`
+(`jobs/profile_range.sbatch`, job 15463; miniFE v11 / v12 job 15480). In the database these are
+`dram_read_bytes_call` / `dram_write_bytes_call`. L2 reuse between kernels, write-backs after a kernel ends and
+device-to-device copies are all counted, as in the real run. The kernel-by-kernel profile (jobs 15222, 15479) flushes
+the L2 before every kernel; its bytes are kept in the CSV as `cold_read_GB` / `cold_write_GB` for comparison, and its
+export still gives the launch counts for the check.
 
-- **Reads match the no-L2 model** to within 0-1% for every miniFE and vloc version, SpTRSV v2-v7 and most SeisSol
-  versions. With the flush every kernel reads its arrays from DRAM exactly once, which is exactly that model.
-- **Writes go missing where a kernel's output fits in the L2:** vloc's 18.4 MB band grid (8-16% of the model's writes
-  are counted), SeisSol's 23 MB tmp chunk (40%), SpTRSV's 7 MB x, miniFE's small partial sums. Data still dirty in
-  the L2 when a kernel ends is written back by the flush, and the flush is not attributed to any kernel. This, not
-  L2 reuse, is why vloc v4-v9 measure about 0.56x their model.
-- **More than the model means re-reads inside a launch:** lavaMD v4 onwards (every box's particles read again by each
-  neighbour box's programs: rv is 260 MB, far more than the 32 MiB L2), CLOUDSC's persistent versions (each program's
-  scratch slice, 248 MB in all, is written and read again for every tile), SeisSol original (I read once per
-  direction). Device-to-device copies never appear in ncu (they are not kernels): 0.69 GB (read + write) per miniFE
-  call, 16.6 GB per vloc v0 call.
-- **Below the unconditional bound** is impossible for correct traffic. With job 15222 nothing is below it, but
-  because writes go missing, that check alone does not validate the numbers.
+Measured / model, version by version:
 
-Consequences:
+- **About 1 where nothing fits in the L2:** every miniFE version (0.99-1.00: the vectors are 57.5 MB, the matrix GBs),
+  vloc v1-v3 (29 bands per chunk, 534 MB of grid), SpTRSV v2-v6 (1.01-1.05; the excess is the 32-byte sectors of
+  scattered reads). For these the no-L2 model is the traffic.
+- **Below 1: the L2 saved traffic between launches.** vloc v0 and v4-v9 (0.37-0.46): a band's 18.4 MB grid stays in
+  the L2 between the FFT passes and the multiply. SeisSol blocked to fused (0.63-0.89): the 23 MB tmp chunk stays in
+  the L2 between stiffness and flux. SpTRSV v0 / v1 (0.81-0.83): the 7.3 MB x stays in the L2 across the per-level
+  launches, so the dependency reads that the model charges to DRAM are hits. SpTRSV v7 (0.90): the tile table.
+- **Above 1: re-reads inside a launch.** lavaMD v4 onwards (every box's particles read again by each neighbour box's
+  programs: rv is 260 MB, far more than the L2), CLOUDSC's persistent versions (2.6x: each program's scratch slice,
+  248 MB in all, written and read again for every tile), SeisSol original (1.23: I read once per direction).
+- **Below the unconditional bound** is impossible for correct traffic, and nothing is. The closest is SeisSol fused at
+  1.03x the bound: it reads the needed part of I and Q once and writes Q once.
 
-- Job 15222 overstates the reads and understates the writes of every version that relies on the L2 between kernels.
-  A profile run with `--cache-control none` (best: the whole call as one range, `--replay-mode app-range`) should give
-  the real traffic. Then measured / model below 1 means traffic the L2 saved between launches, above 1 re-reads.
-- The roofline's intensity uses these bytes: with job 15222 the points of the L2-reuse versions are wrong (reads
-  too high, writes too low), and combined with the real call time some land above the DRAM roof (vloc).
+Against the flushed kernel-by-kernel profile: miniFE's reads are the same within 0.5% and its writes 4-5 GB higher
+(the late write-backs and the 0.69 GB of copies per call); vloc v7 reads 4.2 instead of 35.6 GB and writes 21.7
+instead of 3.7 GB. The roofline (`make_plots.py`) takes its bytes from the warm-cache range profile for this reason.
 
-To update the table once such a run is in the database (and its exports in `raw/profile/<job>/`):
+To update the table after the database is rebuilt:
 
-    python case_study_data/plots/traffic_bounds.py --profile-job <job>
+    python case_study_data/plots/traffic_bounds.py
 
 ## 5. Bounds, model and measured traffic per version (GB per call)
 
 <!-- BEGIN TABLE (written by traffic_bounds.py) -->
-GB = 10^9 B per call. Lower bounds per kernel (section 2), no-L2 model per version (section 3), measured by Nsight Compute job 15222 (section 4).
+GB = 10^9 B per call. Lower bounds per kernel (section 2), no-L2 model per version (section 3), measured by Nsight Compute over the whole call with warm caches (section 4).
 
-| kernel | version | name | **unconditional LB** | **conditional LB** | no-L2 model | measured read | measured write | **measured** | measured / model | measured / uncond. LB |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| lavamd | v0 | plain port | **0.789** | **0.789** | 0.856 | 0.664 | 0.265 | **0.929** | 1.08 | 1.2 |
-| lavamd | v4 | GPU tuning | **0.789** | **0.789** | 0.856 | 12.743 | 0.280 | **13.023** | 15.22 | 16.5 |
-| lavamd | v9 | table exp | **0.789** | **0.789** | 1.768 | 15.782 | 0.554 | **16.336** | 9.24 | 20.7 |
-| lavamd | A | A | **0.789** | **0.789** | 4.503 | 14.267 | 1.546 | **15.813** | 3.51 | 20.1 |
-| lavamd | AIT | AIT | **0.789** | **0.789** | 10.233 | 9.110 | 3.470 | **12.580** | 1.23 | 15.9 |
-| lavamd | AIT+B | AIT+B | **0.789** | **0.789** | 13.949 | 45.876 | 14.306 | **60.182** | 4.31 | 76.3 |
-| lavamd | R6 | R6 | **0.789** | **0.789** | 4.849 | 38.767 | 11.224 | **49.991** | 10.31 | 63.4 |
-| lavamd | rodinia-cuda | rodinia-cuda | **0.789** | **0.789** | 0.856 | 0.648 | 0.263 | **0.911** | 1.06 | 1.1 |
-| lavamd | hecbench-cuda | hecbench-cuda | **0.789** | **0.789** | 0.856 | 0.650 | 0.264 | **0.913** | 1.07 | 1.2 |
-| qe_vloc_psi_k_acc | v0 | plain port | **2.544** | **2.544** | 111.650 | 47.964 | 4.584 | **52.548** | 0.47 | 20.6 |
-| qe_vloc_psi_k_acc | v1 | batched bands | **2.544** | **2.544** | 83.107 | 40.377 | 41.728 | **82.106** | 0.99 | 32.3 |
-| qe_vloc_psi_k_acc | v2 | pruned FFT | **2.544** | **2.544** | 135.618 | 63.328 | 69.752 | **133.080** | 0.98 | 52.3 |
-| qe_vloc_psi_k_acc | v3 | unscaled FFT | **2.544** | **2.544** | 66.548 | 32.093 | 33.675 | **65.768** | 0.99 | 25.9 |
-| qe_vloc_psi_k_acc | v4 | L2 chunks | **2.544** | **2.544** | 69.379 | 34.742 | 3.844 | **38.586** | 0.56 | 15.2 |
-| qe_vloc_psi_k_acc | xfill | xfill | **2.544** | **2.544** | 70.585 | 36.659 | 4.535 | **41.195** | 0.58 | 16.2 |
-| qe_vloc_psi_k_acc | v7 | CuPy cuFFT | **2.544** | **2.544** | 70.232 | 35.569 | 3.720 | **39.290** | 0.56 | 15.4 |
-| qe_vloc_psi_k_acc | v8 | fused fill | **2.544** | **2.544** | 70.163 | 36.228 | 4.451 | **40.679** | 0.58 | 16.0 |
-| qe_vloc_psi_k_acc | v9 | FFT callback | **2.544** | **2.544** | 58.514 | 32.822 | 4.018 | **36.841** | 0.63 | 14.5 |
-| minife | v0 | plain port | **3.294** | **128.922** | 404.748 | 383.047 | 18.679 | **401.725** | 0.99 | 122.0 |
-| minife | v1b | warp per row | **3.294** | **128.922** | 404.748 | 380.990 | 18.380 | **399.370** | 0.99 | 121.2 |
-| minife | v2b | parallel dot | **3.294** | **128.922** | 404.770 | 380.954 | 18.367 | **399.321** | 0.99 | 121.2 |
-| minife | v4 | int32 indices | **3.294** | **128.922** | 327.930 | 303.257 | 18.902 | **322.159** | 0.98 | 97.8 |
-| minife | v6 | early fusion | **3.294** | **128.922** | 310.971 | 286.164 | 20.702 | **306.866** | 0.99 | 93.2 |
-| minife | v7b | CSR-stream | **3.294** | **128.922** | 327.930 | 303.385 | 18.928 | **322.313** | 0.98 | 97.8 |
-| minife | v7 | 8x4 lanes | **3.294** | **128.922** | 327.930 | 303.310 | 18.914 | **322.224** | 0.98 | 97.8 |
-| minife | v8 | fusion | **3.294** | **128.922** | 310.971 | 286.190 | 20.697 | **306.887** | 0.99 | 93.2 |
-| minife | v9 | fp32 values | **3.294** | **128.922** | 255.441 | 229.507 | 21.799 | **251.307** | 0.98 | 76.3 |
-| minife | v10 | symmetric half | **3.294** | **128.922** | 225.137 | 193.683 | 27.610 | **221.293** | 0.98 | 67.2 |
-| sptrsv_level | v0 | level launches | **0.432** | **0.432** | 0.628 | 0.760 | 0.000 | **0.760** | 1.21 | 1.8 |
-| sptrsv_level | v1 | GPU levels | **0.432** | **0.432** | 0.645 | 0.769 | 0.000 | **0.769** | 1.19 | 1.8 |
-| sptrsv_level | v2 | sync-free | **0.432** | **0.432** | 0.488 | 0.490 | 0.013 | **0.503** | 1.03 | 1.2 |
-| sptrsv_level | v3 | row blocks | **0.432** | **0.432** | 0.488 | 0.494 | 0.014 | **0.508** | 1.04 | 1.2 |
-| sptrsv_level | v4a | NaN marker | **0.432** | **0.432** | 0.488 | 0.485 | 0.010 | **0.495** | 1.01 | 1.1 |
-| sptrsv_level | v5 | vector rows | **0.432** | **0.432** | 0.488 | 0.484 | 0.009 | **0.493** | 1.01 | 1.1 |
-| sptrsv_level | v6 | grid barrier | **0.432** | **0.432** | 0.488 | 0.485 | 0.009 | **0.494** | 1.01 | 1.1 |
-| sptrsv_level | v7 | row tiles | **0.432** | **0.432** | 0.609 | 0.554 | 0.009 | **0.563** | 0.93 | 1.3 |
-| seissol_tensor_contraction | original | original | **3.469** | **3.469** | 12.043 | 9.410 | 5.335 | **14.745** | 1.22 | 4.2 |
-| seissol_tensor_contraction | sparsestiffness | sparsestiffness | **3.469** | **3.469** | 12.043 | 6.272 | 5.338 | **11.609** | 0.96 | 3.4 |
-| seissol_tensor_contraction | blocked | blocked | **3.469** | **3.469** | 12.073 | 6.264 | 2.141 | **8.405** | 0.70 | 2.4 |
-| seissol_tensor_contraction | fourrows | fourrows | **3.469** | **3.469** | 12.073 | 6.295 | 2.172 | **8.467** | 0.70 | 2.4 |
-| seissol_tensor_contraction | sparseflux | sparseflux | **3.469** | **3.469** | 12.073 | 6.297 | 2.162 | **8.459** | 0.70 | 2.4 |
-| seissol_tensor_contraction | columnruns | columnruns | **3.469** | **3.469** | 12.073 | 6.266 | 2.256 | **8.523** | 0.71 | 2.5 |
-| seissol_tensor_contraction | densegemm | densegemm | **3.469** | **3.469** | 12.058 | 6.712 | 2.336 | **9.048** | 0.75 | 2.6 |
-| seissol_tensor_contraction | blockgemm | blockgemm | **3.469** | **3.469** | 12.058 | 6.395 | 2.337 | **8.732** | 0.72 | 2.5 |
-| seissol_tensor_contraction | fused | fused | **3.469** | **3.469** | 4.015 | 2.247 | 1.329 | **3.575** | 0.89 | 1.0 |
-| cloudsc_monolith | chunked | chunked | **12.817** | **12.817** | 30.037 | 16.459 | 17.186 | **33.645** | 1.12 | 2.6 |
-| cloudsc_monolith | persistent | persistent | **12.817** | **12.817** | 12.886 | 16.730 | 17.318 | **34.049** | 2.64 | 2.7 |
-| cloudsc_monolith | safediv | safediv | **12.817** | **12.817** | 12.886 | 16.795 | 17.326 | **34.121** | 2.65 | 2.7 |
-| cloudsc_monolith | skip | skip | **12.817** | **12.817** | 12.886 | 16.729 | 17.325 | **34.055** | 2.64 | 2.7 |
-| cloudsc_monolith | sharedlog | sharedlog | **12.817** | **12.817** | 12.886 | 16.705 | 17.328 | **34.033** | 2.64 | 2.7 |
+| kernel | version | name | **unconditional LB** | **conditional LB** | no-L2 model | measured read | measured write | **measured** | measured / model | measured / uncond. LB | measured / cond. LB |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| lavamd | v0 | plain port | **0.789** | **0.789** | 0.856 | 0.659 | 0.267 | **0.926** | 1.08 | 1.2 | 1.17 |
+| lavamd | v4 | GPU tuning | **0.789** | **0.789** | 0.856 | 12.735 | 0.281 | **13.016** | 15.21 | 16.5 | 16.50 |
+| lavamd | v9 | table exp | **0.789** | **0.789** | 1.768 | 15.775 | 0.665 | **16.440** | 9.30 | 20.9 | 20.85 |
+| lavamd | A | A | **0.789** | **0.789** | 4.503 | 14.172 | 1.774 | **15.946** | 3.54 | 20.2 | 20.22 |
+| lavamd | AIT | AIT | **0.789** | **0.789** | 10.233 | 9.006 | 4.180 | **13.186** | 1.29 | 16.7 | 16.72 |
+| lavamd | AIT+B | AIT+B | **0.789** | **0.789** | 13.949 | 45.611 | 15.198 | **60.809** | 4.36 | 77.1 | 77.10 |
+| lavamd | R6 | R6 | **0.789** | **0.789** | 4.849 | 38.844 | 11.285 | **50.129** | 10.34 | 63.6 | 63.56 |
+| lavamd | rodinia-cuda | rodinia-cuda | **0.789** | **0.789** | 0.856 | 0.647 | 0.265 | **0.912** | 1.06 | 1.2 | 1.16 |
+| lavamd | hecbench-cuda | hecbench-cuda | **0.789** | **0.789** | 0.856 | 0.647 | 0.265 | **0.913** | 1.07 | 1.2 | 1.16 |
+| qe_vloc_psi_k_acc | v0 | plain port | **2.544** | **2.544** | 111.650 | 6.833 | 42.010 | **48.843** | 0.44 | 19.2 | 19.20 |
+| qe_vloc_psi_k_acc | v1 | batched bands | **2.544** | **2.544** | 83.107 | 40.339 | 43.271 | **83.610** | 1.01 | 32.9 | 32.86 |
+| qe_vloc_psi_k_acc | v2 | pruned FFT | **2.544** | **2.544** | 135.618 | 63.297 | 72.951 | **136.248** | 1.00 | 53.5 | 53.55 |
+| qe_vloc_psi_k_acc | v3 | unscaled FFT | **2.544** | **2.544** | 66.548 | 32.080 | 34.995 | **67.075** | 1.01 | 26.4 | 26.36 |
+| qe_vloc_psi_k_acc | v4 | L2 chunks | **2.544** | **2.544** | 69.379 | 5.848 | 24.798 | **30.645** | 0.44 | 12.0 | 12.04 |
+| qe_vloc_psi_k_acc | xfill | xfill | **2.544** | **2.544** | 70.585 | 8.750 | 24.006 | **32.756** | 0.46 | 12.9 | 12.87 |
+| qe_vloc_psi_k_acc | v7 | CuPy cuFFT | **2.544** | **2.544** | 70.232 | 4.247 | 21.666 | **25.912** | 0.37 | 10.2 | 10.18 |
+| qe_vloc_psi_k_acc | v8 | fused fill | **2.544** | **2.544** | 70.163 | 6.333 | 21.689 | **28.022** | 0.40 | 11.0 | 11.01 |
+| qe_vloc_psi_k_acc | v9 | FFT callback | **2.544** | **2.544** | 58.514 | 6.099 | 15.552 | **21.651** | 0.37 | 8.5 | 8.51 |
+| minife | v0 | plain port | **3.294** | **128.922** | 404.748 | 382.305 | 23.878 | **406.183** | 1.00 | 123.3 | 3.15 |
+| minife | v1b | warp per row | **3.294** | **128.922** | 404.748 | 381.285 | 23.716 | **405.001** | 1.00 | 123.0 | 3.14 |
+| minife | v2b | parallel dot | **3.294** | **128.922** | 404.770 | 379.437 | 23.708 | **403.145** | 1.00 | 122.4 | 3.13 |
+| minife | v4 | int32 indices | **3.294** | **128.922** | 327.930 | 301.745 | 24.485 | **326.229** | 0.99 | 99.0 | 2.53 |
+| minife | v6 | early fusion | **3.294** | **128.922** | 310.971 | 286.394 | 24.660 | **311.055** | 1.00 | 94.4 | 2.41 |
+| minife | v7b | CSR-stream | **3.294** | **128.922** | 327.930 | 301.750 | 24.486 | **326.236** | 0.99 | 99.0 | 2.53 |
+| minife | v7 | 8x4 lanes | **3.294** | **128.922** | 327.930 | 301.729 | 24.481 | **326.210** | 0.99 | 99.0 | 2.53 |
+| minife | v8 | fusion | **3.294** | **128.922** | 310.971 | 286.378 | 24.657 | **311.035** | 1.00 | 94.4 | 2.41 |
+| minife | v9 | fp32 values | **3.294** | **128.922** | 255.441 | 229.867 | 25.697 | **255.564** | 1.00 | 77.6 | 1.98 |
+| minife | v10 | symmetric half | **3.294** | **128.922** | 225.137 | 194.007 | 31.605 | **225.612** | 1.00 | 68.5 | 1.75 |
+| minife | v11 | FMA lanes | **3.294** | **128.922** | 213.690 | 182.465 | 31.690 | **214.155** | 1.00 | 65.0 | 1.66 |
+| minife | v12 | deferred x | **3.294** | **128.922** | 207.997 | 176.780 | 31.690 | **208.470** | 1.00 | 63.3 | 1.62 |
+| sptrsv_level | v0 | level launches | **0.432** | **0.432** | 0.628 | 0.506 | 0.014 | **0.519** | 0.83 | 1.2 | 1.20 |
+| sptrsv_level | v1 | GPU levels | **0.432** | **0.432** | 0.645 | 0.510 | 0.016 | **0.526** | 0.81 | 1.2 | 1.22 |
+| sptrsv_level | v2 | sync-free | **0.432** | **0.432** | 0.488 | 0.489 | 0.018 | **0.508** | 1.04 | 1.2 | 1.17 |
+| sptrsv_level | v3 | row blocks | **0.432** | **0.432** | 0.488 | 0.495 | 0.019 | **0.514** | 1.05 | 1.2 | 1.19 |
+| sptrsv_level | v4a | NaN marker | **0.432** | **0.432** | 0.488 | 0.483 | 0.017 | **0.500** | 1.03 | 1.2 | 1.16 |
+| sptrsv_level | v5 | vector rows | **0.432** | **0.432** | 0.488 | 0.483 | 0.017 | **0.500** | 1.03 | 1.2 | 1.16 |
+| sptrsv_level | v6 | grid barrier | **0.432** | **0.432** | 0.488 | 0.484 | 0.011 | **0.494** | 1.01 | 1.1 | 1.14 |
+| sptrsv_level | v7 | row tiles | **0.432** | **0.432** | 0.609 | 0.494 | 0.053 | **0.547** | 0.90 | 1.3 | 1.27 |
+| seissol_tensor_contraction | original | original | **3.469** | **3.469** | 12.043 | 9.407 | 5.358 | **14.765** | 1.23 | 4.3 | 4.26 |
+| seissol_tensor_contraction | sparsestiffness | sparsestiffness | **3.469** | **3.469** | 12.043 | 6.272 | 5.360 | **11.632** | 0.97 | 3.4 | 3.35 |
+| seissol_tensor_contraction | blocked | blocked | **3.469** | **3.469** | 12.073 | 2.280 | 5.351 | **7.631** | 0.63 | 2.2 | 2.20 |
+| seissol_tensor_contraction | fourrows | fourrows | **3.469** | **3.469** | 12.073 | 2.284 | 5.351 | **7.635** | 0.63 | 2.2 | 2.20 |
+| seissol_tensor_contraction | sparseflux | sparseflux | **3.469** | **3.469** | 12.073 | 2.276 | 5.350 | **7.626** | 0.63 | 2.2 | 2.20 |
+| seissol_tensor_contraction | columnruns | columnruns | **3.469** | **3.469** | 12.073 | 2.290 | 5.351 | **7.641** | 0.63 | 2.2 | 2.20 |
+| seissol_tensor_contraction | densegemm | densegemm | **3.469** | **3.469** | 12.058 | 3.793 | 5.354 | **9.148** | 0.76 | 2.6 | 2.64 |
+| seissol_tensor_contraction | blockgemm | blockgemm | **3.469** | **3.469** | 12.058 | 3.123 | 5.354 | **8.478** | 0.70 | 2.4 | 2.44 |
+| seissol_tensor_contraction | fused | fused | **3.469** | **3.469** | 4.015 | 2.245 | 1.337 | **3.582** | 0.89 | 1.0 | 1.03 |
+| cloudsc_monolith | chunked | chunked | **12.817** | **12.817** | 30.037 | 16.410 | 17.352 | **33.762** | 1.12 | 2.6 | 2.63 |
+| cloudsc_monolith | persistent | persistent | **12.817** | **12.817** | 12.886 | 16.725 | 17.328 | **34.053** | 2.64 | 2.7 | 2.66 |
+| cloudsc_monolith | safediv | safediv | **12.817** | **12.817** | 12.886 | 16.777 | 17.336 | **34.113** | 2.65 | 2.7 | 2.66 |
+| cloudsc_monolith | skip | skip | **12.817** | **12.817** | 12.886 | 16.723 | 17.335 | **34.058** | 2.64 | 2.7 | 2.66 |
+| cloudsc_monolith | sharedlog | sharedlog | **12.817** | **12.817** | 12.886 | 16.700 | 17.338 | **34.038** | 2.64 | 2.7 | 2.66 |
 <!-- END TABLE -->
 
 The same numbers, with the launch-count check per version, are in `case_study_data/figures/traffic_bounds.csv`.
