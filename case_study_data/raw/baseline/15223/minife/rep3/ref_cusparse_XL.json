@@ -1,0 +1,193 @@
+{
+ "meta": {
+  "kernel": "minife",
+  "version": "ref_cusparse",
+  "preset": "XL",
+  "dtype": "float64",
+  "date": "2026-12-14T09:11:18",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "commit": "9472bb9fa (+uncommitted)",
+  "size": {
+   "rows": 7189057,
+   "nnz": 192100033,
+   "ptr_bytes": 4,
+   "idx_bytes": 4,
+   "val_bytes": 8
+  },
+  "cupy": "14.2.0",
+  "cusparse": "cupyx.cusparse.spmv (generic SpMV, CSR, default alg)"
+ },
+ "warmup_ms": [
+  936.0758666992188
+ ],
+ "timed_ms": [
+  837.8682861328125,
+  841.4349365234375,
+  837.8075561523438,
+  837.8472290039062,
+  837.8026733398438,
+  837.9296264648438,
+  837.89501953125,
+  837.9590454101562,
+  838.5028686523438,
+  837.95947265625
+ ],
+ "median_ms": 837.9123229980469,
+ "profiled": {
+  "wall_ms": 844.0891280770302,
+  "busy_ms": 831.1419716796875,
+  "host": {
+   "launches": 1023,
+   "syncs": 414
+  },
+  "host_breakdown": {
+   "groups": {
+    "waiting for the GPU": 0.916597,
+    "Triton kernel launch": 0.0,
+    "torch ops (alloc / copy)": 0.015414000000000002,
+    "Python + profiler": 843.1571170770302
+   },
+   "functions": {}
+  }
+ },
+ "categories": {
+  "SpMV": 616.9295769999997,
+  "vector update": 166.48160000000007,
+  "dot": 45.626307000000025,
+  "other": 1.996469,
+  "readback (DtoH)": 0.10805799999999999
+ },
+ "bandwidth": {
+  "dot": {
+   "ops": 202,
+   "gbs": 509.2463920869157
+  },
+  "SpMV": {
+   "ops": 103,
+   "gbs": 408.87178703056435
+  }
+ },
+ "kernels": [
+  {
+   "kernel": "void cusparse::csrmv_v3_kernel<std::integral_constant<bool, false>, int, int, double, double, double, double, void>(cusparse::KernelCoeffs<double>, int const*, int const*, int const*, double const*, int, int, int, double const*, double*, int*, double*) grid=[37520, 1, 1]",
+   "category": "SpMV",
+   "launches": 103,
+   "total_ms": 610.4772599999997,
+   "mean_us": 5926.963689320385
+  },
+  {
+   "kernel": "void axpy_kernel_val<double, double>(cublasAxpyParamsVal<double, double, double>) grid=[18722, 1, 1]",
+   "category": "vector update",
+   "launches": 303,
+   "total_ms": 126.66483300000004,
+   "mean_us": 418.03575247524765
+  },
+  {
+   "kernel": "void dot_kernel<double, 128, 0, cublasDotParams<cublasGemvTensor<double const>, cublasGemvTensorStridedBatched<double> > >(cublasDotParams<cublasGemvTensor<double const>, cublasGemvTensorStridedBatched<double> >) grid=[432, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 37.99262100000003,
+   "mean_us": 188.08228217821795
+  },
+  {
+   "kernel": "void scal_kernel_val<double, double>(cublasScalParamsVal<double, double>) grid=[18722, 1, 1]",
+   "category": "vector update",
+   "launches": 99,
+   "total_ms": 26.659885000000017,
+   "mean_us": 269.29176767676785
+  },
+  {
+   "kernel": "Memset (Device)",
+   "category": "vector update",
+   "launches": 103,
+   "total_ms": 12.011191999999994,
+   "mean_us": 116.61351456310673
+  },
+  {
+   "kernel": "void cusparse::(anonymous namespace)::csr_partition_kernel<int, int>(int const*, int, int, int, int, long, int*, int) grid=[147, 1, 1]",
+   "category": "SpMV",
+   "launches": 103,
+   "total_ms": 6.4523170000000025,
+   "mean_us": 62.64385436893207
+  },
+  {
+   "kernel": "cupy_copy__int64_int32 grid=[1500782, 1, 1]",
+   "category": "dot",
+   "launches": 1,
+   "total_ms": 5.762047,
+   "mean_us": 5762.047
+  },
+  {
+   "kernel": "cupyx_scipy_sparse_has_canonical_format grid=[56165, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 1.963509,
+   "mean_us": 1963.509
+  },
+  {
+   "kernel": "Memcpy DtoD (Device -> Device)",
+   "category": "vector update",
+   "launches": 4,
+   "total_ms": 1.14569,
+   "mean_us": 286.4225
+  },
+  {
+   "kernel": "cupy_copy__float64_float64 grid=[56165, 1, 1]",
+   "category": "dot",
+   "launches": 4,
+   "total_ms": 1.115897,
+   "mean_us": 278.97425
+  },
+  {
+   "kernel": "void reduce_1Block_kernel<double, 128, 7, cublasGemvTensorStridedBatched<double>, cublasGemvTensor<double>, cublasGemvTensor<double> >(double const*, double, cublasGemvTensorStridedBatched<double>, int, double const*, double, cublasGemvTensor<double>, cublasGemvTensor<double>, cublasPointerMode_t, cublasLtEpilogue_t, cublasGemvTensorStridedBatched<biasType<cublasGemvTensor<double>::value_type, double>::type const>) grid=[1, 1, 1]",
+   "category": "dot",
+   "launches": 202,
+   "total_ms": 0.5316790000000002,
+   "mean_us": 2.6320742574257436
+  },
+  {
+   "kernel": "cupy_copy__int64_int32 grid=[56165, 1, 1]",
+   "category": "dot",
+   "launches": 1,
+   "total_ms": 0.220223,
+   "mean_us": 220.223
+  },
+  {
+   "kernel": "Memcpy DtoH (Device -> Pageable)",
+   "category": "readback (DtoH)",
+   "launches": 204,
+   "total_ms": 0.10805799999999999,
+   "mean_us": 0.5296960784313726
+  },
+  {
+   "kernel": "cupy_cub_all_pass1 grid=[3511, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.031136,
+   "mean_us": 31.136
+  },
+  {
+   "kernel": "cupy_copy__int32_int32 grid=[1, 1, 1]",
+   "category": "dot",
+   "launches": 2,
+   "total_ms": 0.0038399999999999997,
+   "mean_us": 1.92
+  },
+  {
+   "kernel": "cupy_cub_all_pass2 grid=[1, 1, 1]",
+   "category": "other",
+   "launches": 1,
+   "total_ms": 0.001824,
+   "mean_us": 1.824
+  }
+ ],
+ "spmv_alone": {
+  "median_ms": 6.124799966812134,
+  "gbs": 399.84677920422894,
+  "min_bytes": 2448981540
+ },
+ "max_rel_diff_vs": {
+  "v4": 1.5908349597717977e-15
+ }
+}

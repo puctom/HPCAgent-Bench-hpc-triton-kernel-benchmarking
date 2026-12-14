@@ -23,8 +23,9 @@ CSV_DIR = ROOT / "csv"
 
 # ncu --page raw prints scaled units; convert to the base unit of tools/metrics.tsv (time in ns).
 SCALE = {"": 1, "byte": 1, "Kbyte": 1e3, "Mbyte": 1e6, "Gbyte": 1e9, "Tbyte": 1e12, "inst": 1, "Kinst": 1e3,
-         "Minst": 1e6, "Ginst": 1e9, "nsecond": 1, "usecond": 1e3, "msecond": 1e6, "second": 1e9, "%": 1,
+         "Minst": 1e6, "Ginst": 1e9, "nsecond": 1, "usecond": 1e3, "msecond": 1e6, "second": 1e9, "ns": 1, "us": 1e3, "ms": 1e6, "s": 1e9, "%": 1,
          "register/thread": 1, "block": 1, "thread": 1, "warp": 1, "cycle": 1, "Kcycle": 1e3, "Mcycle": 1e6}
+USED = {line.split("\t")[1] for line in (ROOT / "tools" / "metrics.tsv").read_text().splitlines()[1:] if line.strip()}
 
 
 def connect() -> sqlite3.Connection:
@@ -145,6 +146,8 @@ def ncu_rows(path) -> list[dict]:
         for name, unit, value in zip(head, units, values, strict=False):
             if "__" not in name:
                 continue
+            if name in USED and unit not in SCALE:  # never import a counter in an unknown unit as if it were base
+                raise ValueError(f"{path}: {name} in unknown unit {unit!r}: add it to SCALE")
             try:
                 row[name] = float(value.replace(",", "")) * SCALE.get(unit, 1)
             except ValueError:

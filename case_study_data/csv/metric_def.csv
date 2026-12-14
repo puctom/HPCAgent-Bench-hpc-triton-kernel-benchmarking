@@ -1,0 +1,31 @@
+metric,ncu_name,unit,agg,meaning
+time_ns,gpu__time_duration.sum,ns,sum,GPU time of the kernel launches (under the profiler: use sample for times)
+dram_read_bytes,dram__bytes_op_read.sum,byte,sum,bytes read from DRAM
+dram_write_bytes,dram__bytes_op_write.sum,byte,sum,bytes written to DRAM
+dram_throughput_pct,dram__throughput.avg.pct_of_peak_sustained_elapsed,%,time_weighted,DRAM throughput as % of peak
+l2_bytes,lts__t_bytes.sum,byte,sum,bytes through the L2 cache
+l2_hit_pct,lts__t_sector_hit_rate.pct,%,time_weighted,L2 sector hit rate
+fp64_add,sm__sass_thread_inst_executed_op_dadd_pred_on.sum,inst,sum,executed fp64 adds (thread level)
+fp64_mul,sm__sass_thread_inst_executed_op_dmul_pred_on.sum,inst,sum,executed fp64 multiplies (thread level)
+fp64_fma,sm__sass_thread_inst_executed_op_dfma_pred_on.sum,inst,sum,executed fp64 FMAs (thread level): flops = add + mul + 2 fma
+fp32_add,sm__sass_thread_inst_executed_op_fadd_pred_on.sum,inst,sum,executed fp32 adds (thread level)
+fp32_mul,sm__sass_thread_inst_executed_op_fmul_pred_on.sum,inst,sum,executed fp32 multiplies (thread level)
+fp32_fma,sm__sass_thread_inst_executed_op_ffma_pred_on.sum,inst,sum,executed fp32 FMAs (thread level): flops = add + mul + 2 fma
+fp16_add,sm__sass_thread_inst_executed_op_hadd_pred_on.sum,inst,sum,executed fp16 adds (thread level)
+fp16_mul,sm__sass_thread_inst_executed_op_hmul_pred_on.sum,inst,sum,executed fp16 multiplies (thread level)
+fp16_fma,sm__sass_thread_inst_executed_op_hfma_pred_on.sum,inst,sum,executed fp16 FMAs (thread level)
+int_inst,sm__sass_thread_inst_executed_op_integer_pred_on.sum,inst,sum,executed integer instructions (thread level)
+warp_inst,sm__inst_executed.sum,inst,sum,"executed warp instructions, all kinds"
+tensor_inst,sm__inst_executed_pipe_tensor.sum,inst,sum,warp instructions on the tensor pipe
+local_ld_inst,sm__sass_inst_executed_op_local_ld.sum,inst,sum,local-memory loads (register spills read back)
+local_st_inst,sm__sass_inst_executed_op_local_st.sum,inst,sum,local-memory stores (register spills)
+fp64_pipe_pct,sm__pipe_fp64_cycles_active.avg.pct_of_peak_sustained_active,%,time_weighted,FP64 pipe busy
+fma_pipe_pct,sm__pipe_fma_cycles_active.avg.pct_of_peak_sustained_active,%,time_weighted,FMA (fp32) pipe busy
+alu_pipe_pct,sm__pipe_alu_cycles_active.avg.pct_of_peak_sustained_active,%,time_weighted,ALU (integer/logic) pipe busy
+tensor_pipe_pct,sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active,%,time_weighted,tensor pipe busy
+issue_active_pct,sm__issue_active.avg.pct_of_peak_sustained_active,%,time_weighted,cycles an instruction was issued
+sm_throughput_pct,sm__throughput.avg.pct_of_peak_sustained_elapsed,%,time_weighted,SM throughput (max over SM units) as % of peak
+occupancy_pct,sm__warps_active.avg.pct_of_peak_sustained_active,%,time_weighted,achieved occupancy
+registers,launch__registers_per_thread,reg,max,registers per thread
+grid_size,launch__grid_size,blocks,max,blocks per launch (largest launch)
+block_size,launch__block_size,threads,max,threads per block (largest launch)

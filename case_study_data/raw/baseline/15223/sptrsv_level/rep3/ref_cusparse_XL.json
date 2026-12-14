@@ -1,0 +1,56 @@
+{
+ "meta": {
+  "kernel": "sptrsv_level",
+  "version": "ref_cusparse",
+  "preset": "XL",
+  "dtype": "float64",
+  "date": "2026-12-14T09:11:45",
+  "node": "studgpu-node01.inf.ethz.ch",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "cupy": "14.2.0",
+  "cusparse": "12710",
+  "rows": 914898,
+  "nnz": 28191660
+ },
+ "modes": {
+  "analysis-once": {
+   "routine": "cusparseSpSV, int64 indices: analysis once untimed; timed: updateMatrix + solve",
+   "workspace_bytes": 520599066,
+   "warmup_ms": [
+    11.585280418395996
+   ],
+   "timed_ms": [
+    11.493120193481445,
+    11.483551979064941,
+    11.519295692443848,
+    11.50483226776123,
+    11.506112098693848,
+    11.504735946655273,
+    11.506752014160156,
+    11.498592376708984,
+    11.510496139526367,
+    11.504544258117676
+   ],
+   "median_ms": 11.504784107208252
+  },
+  "full": {
+   "routine": "cupyx spsolve_triangular (cuSPARSE SpSM): int32 cast + CSR wrapper + analysis + solve, timed",
+   "warmup_ms": [
+    78.78937530517578
+   ],
+   "timed_ms": [
+    33.21782302856445,
+    33.20652770996094,
+    33.191070556640625,
+    33.25727844238281,
+    33.22956848144531,
+    33.217281341552734,
+    33.22092819213867,
+    33.610782623291016,
+    33.21718215942383,
+    33.231998443603516
+   ],
+   "median_ms": 33.21937561035156
+  }
+ }
+}
