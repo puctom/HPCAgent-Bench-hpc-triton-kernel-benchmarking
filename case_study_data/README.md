@@ -112,8 +112,8 @@ a plot uses. None of the six benchmark definitions changed between harness v1.0.
 
 ## Run-to-run variation
 
-Within a job the 10 calls are tight: the coefficient of variation is at most 1.1% in 155 of the 156 runs (the
-exception is SeisSol `sparseflux` in job 15136, 3.5%, from two slow calls). Between the three jobs, 45 of 52 versions
+Within a job the 10 calls are tight: the coefficient of variation is at most 1.1% in 154 of the 156 runs (the
+exceptions are SeisSol `sparseflux` in job 15136, 3.5% from two slow calls, and `columnruns` in job 15135, 1.6%). Between the three jobs, 45 of 52 versions
 agree within 1% (lavaMD within 0.03%). Seven do not:
 
 | Version | Median per job (ms) | Spread between jobs |
