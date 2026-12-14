@@ -16,7 +16,8 @@ the raw job outputs in `raw/`.
 
 ## Status (2026-12-14)
 
-- All 50 versions measured at XL: 3 timing jobs, 1 Nsight Compute profile each, work counts for every kernel.
+- All 50 versions measured at XL: 3 timing jobs, Nsight Compute profiles (kernel by kernel, plus the whole call
+  with warm caches for memory traffic), work counts for every kernel.
   Every run validated, on the first call and on a later call.
 - **The CloudSC Numba baseline is missing.** Eliisabet's Numba runs cover the other five kernels; **Klejdi needs to
   be contacted** for a 48-core Numba run of `cloudsc_monolith` at XL, fp64 (drop it into `raw/baseline/numba/` and
@@ -65,12 +66,27 @@ passes. It runs only inside validation, never inside a timed call.
 
 ### Profiles
 
-One Nsight Compute capture per version of exactly one timed harness call (job 15222: `run-framework -r 1`; the hook
-brackets the first timed call with cudaProfilerStart/Stop and `ncu --profile-from-start off` records only that). One
-fixed metric list for every kernel (`tools/metrics.tsv`): GPU time, DRAM and L2 bytes, executed fp64/fp32/fp16/
-integer instructions, pipe utilisation, occupancy, registers, spills. Reports are in
-`raw/profile/15222/<kernel>/<label>.ncu-repz`, **not in git** (GitHub allows no LFS uploads to this public fork; 141 MB): they are on the cluster in `/scratch/users/ygueldal/case_study/repo/case_study_data/raw/profile/15222/`, ask Yagiz for a copy. Every metric used here is also in the CSV export next to each report. **Times under the profiler are not timings** (Nsight locks
-the clocks; they come out a few percent slower): take times from `sample`.
+Two Nsight Compute passes over one timed harness call per version (`run-framework -r 1`; the hook brackets the first
+timed call with cudaProfilerStart/Stop). Both are in `profile_metric` under the version's one `profile` row.
+
+1. **Kernel by kernel** (job 15222, `ncu --profile-from-start off`, default kernel replay): one fixed metric list for
+   every kernel (`tools/metrics.tsv`): GPU time, executed fp64/fp32/fp16/integer instructions, pipe utilisation,
+   occupancy, registers, spills, and DRAM/L2 bytes, per GPU kernel and for the call (`gpu_kernel = '*'`).
+   Nsight **flushes the L2 cache before every kernel** here, so `dram_read_bytes`, `dram_write_bytes`,
+   `dram_throughput_pct` and `l2_hit_pct` are cold-cache numbers: they over-count DRAM traffic for versions that
+   keep data in L2 between kernels (vloc v4, xfill, v8, v9 come out above the GPU's ~448 GB/s peak when divided by
+   their real time) and miss write-backs that land after a kernel ends. Instruction counts, registers and occupancy
+   are not affected.
+2. **Whole call as one range** (job 15463, `jobs/profile_range.sbatch`: `--replay-mode app-range --cache-control
+   none`, one pass): `dram_read_bytes_call`, `dram_write_bytes_call`, `l2_bytes_call` for the call as it really runs,
+   with warm L2, every write-back and device copies counted. **Use these for rooflines and bandwidth.** For lavaMD
+   and SpTRSV they match pass 1; for vloc v8, for example, reads drop from 36.2 to 6.3 GB and writes rise from 4.5
+   to 21.6 GB.
+
+**Times under the profiler are not timings** (clocks locked, launches intercepted): take times from `sample`.
+Reports (`raw/profile/15222/`, `raw/profile_range/15463/`, `*.ncu-repz`) are **not in git** (GitHub allows no LFS
+uploads to this public fork): they are on the cluster under `/scratch/users/ygueldal/case_study/repo/case_study_data/raw/`,
+ask Yagiz for a copy. Every metric used here is also in the CSV export next to each report.
 
 ### Useful work (rooflines)
 

@@ -4,7 +4,8 @@ the summary views as CSV under csv/. Rebuilds from scratch each time; nothing in
     python case_study_data/tools/build_db.py              # on a laptop, after copying raw/ back from the cluster
 
 Inputs (all optional except the manifest): raw/timing/<job>/ (canon.db, versions.tsv, accuracy.jsonl, logs/, job.json),
-raw/profile/<job>/ (<kernel>/<label>.csv, versions.tsv, work_counts.json, job.json), raw/baseline/<job>/ (Jan's
+raw/profile/<job>/ (<kernel>/<label>.csv, versions.tsv, work_counts.json, job.json), raw/profile_range/<job>/
+(whole-call memory traffic), raw/baseline/<job>/ (Jan's
 cuSPARSE references), raw/baseline/numba/canon.db (Eliisabet's Numba handoff).
 """
 
@@ -25,6 +26,11 @@ CSV_DIR = ROOT / "csv"
 SCALE = {"": 1, "byte": 1, "Kbyte": 1e3, "Mbyte": 1e6, "Gbyte": 1e9, "Tbyte": 1e12, "inst": 1, "Kinst": 1e3,
          "Minst": 1e6, "Ginst": 1e9, "nsecond": 1, "usecond": 1e3, "msecond": 1e6, "second": 1e9, "ns": 1, "us": 1e3, "ms": 1e6, "s": 1e9, "%": 1,
          "register/thread": 1, "block": 1, "thread": 1, "warp": 1, "cycle": 1, "Kcycle": 1e3, "Mcycle": 1e6}
+WARM = ("for the whole timed call as one range (range replay, caches not flushed, write-backs and copies included): "
+        "use this for rooflines and bandwidth (job profile_range)")
+CALL_METRICS = (("dram_read_bytes_call", "dram__bytes_op_read.sum", "byte", "bytes read from DRAM " + WARM),
+                ("dram_write_bytes_call", "dram__bytes_op_write.sum", "byte", "bytes written to DRAM " + WARM),
+                ("l2_bytes_call", "lts__t_bytes.sum", "byte", "bytes through the L2 cache " + WARM))
 USED = {line.split("\t")[1] for line in (ROOT / "tools" / "metrics.tsv").read_text().splitlines()[1:] if line.strip()}
 
 
@@ -201,6 +207,30 @@ def load_profiles(db, ids: dict) -> list[str]:
             for w in json.loads(work.read_text()):
                 db.execute("INSERT OR REPLACE INTO work VALUES (?, ?, ?, ?, ?)",
                            (w["kernel"], w["quantity"], w["value"], w["unit"], w["how_counted"]))
+    # Whole-call memory traffic with warm caches (jobs/profile_range.sbatch): one range per version, attached to the
+    # version's kernel-replay profile as gpu_kernel '*'. The range's duration is not imported (it includes host gaps).
+    for metric, ncu, unit, meaning in CALL_METRICS:
+        db.execute("INSERT INTO metric_def VALUES (?, ?, ?, 'sum', ?)", (metric, ncu, unit, meaning))
+    for d, facts in jobs_in("profile_range"):
+        job = add_job(db, {**facts, "kind": "profile"})
+        db.execute("UPDATE job SET notes = trim(notes || ' range replay (app-range), caches not flushed: the *_call "
+                   "metrics') WHERE job_id = ?", (job,))
+        for (kernel, label), r in versions_tsv(d).items():
+            vid, v = next(((vid, v) for (k, run), (vid, v) in ids.items() if k == kernel and v.label == label), (None, None))
+            path = d / kernel / f"{label}.csv"
+            rows = ncu_rows(path) if vid is not None and path.is_file() else []
+            if len(rows) != 1:
+                warnings.append(f"range profile job {job}: {kernel} {label}: {len(rows)} ranges (exit {r['status']})")
+                continue
+            if r["sha256"] != v.sha256():
+                warnings.append(f"range profile job {job}: {kernel} {label} profiled a different file")
+            pid = db.execute("SELECT profile_id FROM profile WHERE version_id = ? ORDER BY job_id LIMIT 1", (vid,)).fetchone()
+            if pid is None:
+                warnings.append(f"range profile job {job}: {kernel} {label} has no kernel-replay profile to attach to")
+                continue
+            for metric, ncu, _unit, _meaning in CALL_METRICS:
+                if ncu in rows[0]:
+                    db.execute("INSERT INTO profile_metric VALUES (?, '*', ?, ?)", (pid[0], metric, rows[0][ncu]))
     # CloudSC has no closed-form flop count: use the executed fp64 flops of the final owner version.
     row = db.execute(
         "SELECT SUM(CASE m.metric WHEN 'fp64_fma' THEN 2 * m.value ELSE m.value END) FROM profile_metric m "
