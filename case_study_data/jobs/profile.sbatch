@@ -12,7 +12,7 @@
 # cudaProfilerStart/Stop and ncu records only that range (--profile-from-start off), so the warm-up call is not in
 # the report. Times under the profiler are not timings: take those from the timing jobs.
 #   sbatch case_study_data/jobs/profile.sbatch            # optional ONLY="kernel:label ...", PRESET, SKIP_WORK=1
-# Output: case_study_data/raw/profile/<job>/ = job.json, versions.tsv, <kernel>/<label>.ncu-repz (git LFS),
+# Output: case_study_data/raw/profile/<job>/ = job.json, versions.tsv, <kernel>/<label>.ncu-repz (not in git),
 # <kernel>/<label>.csv (ncu --page raw), logs/, work_counts.json.
 set -uo pipefail
 

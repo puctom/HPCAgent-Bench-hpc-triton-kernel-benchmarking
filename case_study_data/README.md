@@ -69,7 +69,7 @@ One Nsight Compute capture per version of exactly one timed harness call (job 15
 brackets the first timed call with cudaProfilerStart/Stop and `ncu --profile-from-start off` records only that). One
 fixed metric list for every kernel (`tools/metrics.tsv`): GPU time, DRAM and L2 bytes, executed fp64/fp32/fp16/
 integer instructions, pipe utilisation, occupancy, registers, spills. Reports are in
-`raw/profile/15222/<kernel>/<label>.ncu-repz` (git LFS). **Times under the profiler are not timings** (Nsight locks
+`raw/profile/15222/<kernel>/<label>.ncu-repz`, **not in git** (GitHub allows no LFS uploads to this public fork; 141 MB): they are on the cluster in `/scratch/users/ygueldal/case_study/repo/case_study_data/raw/profile/15222/`, ask Yagiz for a copy. Every metric used here is also in the CSV export next to each report. **Times under the profiler are not timings** (Nsight locks
 the clocks; they come out a few percent slower): take times from `sample`.
 
 ### Useful work (rooflines)
@@ -259,4 +259,4 @@ sbatch case_study_data/jobs/baseline.sbatch                            # cuSPARS
 ```
 
 Then copy `raw/` back and run `python case_study_data/tools/build_db.py`. Raw Nsight reports (`*.ncu-repz`) are
-stored with git LFS.
+kept out of git (see [Profiles](#profiles)).

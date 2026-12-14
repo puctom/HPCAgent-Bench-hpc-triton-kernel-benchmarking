@@ -4,3 +4,5 @@ raw/smoke/
 !*.csv
 !*.db
 *.lock
+*.ncu-rep
+*.ncu-repz
