@@ -3,3 +3,9 @@ job_id,env_id,kind,repeat_idx,started_at,notes
 15136,1,timing,2,2026-12-13T22:58:00+01:00,
 15139,1,timing,3,2026-12-14T00:30:52+01:00,
 15222,1,profile,,2026-12-14T06:48:10+01:00,
+15463,3,profile,,2026-12-14T18:50:29+01:00,"range replay (app-range), caches not flushed: the *_call metrics"
+15474,2,timing,1,2026-12-14T19:28:40+01:00,
+15475,2,timing,2,2026-12-14T19:30:53+01:00,
+15476,2,timing,3,2026-12-14T19:32:55+01:00,
+15479,2,profile,,2026-12-14T19:34:54+01:00,
+15480,2,profile,,2026-12-14T19:42:13+01:00,"range replay (app-range), caches not flushed: the *_call metrics"
