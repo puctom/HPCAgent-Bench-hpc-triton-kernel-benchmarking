@@ -79,8 +79,11 @@ The `canon.db` of each timing job (`raw/timing/<job>/canon.db`, runs `triton-<la
 - The harness's `compile_s` does not include Triton's JIT compile, which happens in the first call: use
   `first_call_s` (cold cache in every job) for compile cost.
 - ECMWF's CUDA CloudSC is not included (it runs on different input data).
-- The Numba baseline ran on another machine (Euler) and an older harness (v1.0.5). Only SeisSol's is in so far; the
-  other kernels' runs come from Eliisabet in the same format (drop them into `raw/baseline/numba/`).
+- The Numba baseline ran on another machine (Euler, EPYC 9654, 48 cores) and an older harness (v1.0.5; none of the
+  six benchmark definitions changed since). It comes from Eliisabet's handoff `canon.db` (`raw/baseline/numba/`, her
+  notes in its README.md): two separate runs of 20 calls; her default baseline is repeat 1 (`cpu-numba`). The two
+  runs can differ a lot (lavaMD 2700 vs 1817 ms, vloc 4149 vs 3728 ms): say which one a plot uses. CloudSC has no
+  Numba baseline yet.
 
 ## Running it (cluster)
 

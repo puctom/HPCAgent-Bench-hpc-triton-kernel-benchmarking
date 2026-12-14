@@ -1,2 +1,6 @@
 __pycache__/
 raw/smoke/
+# the repo root ignores *.csv and *.db; the database, the exports and the raw job outputs are this dataset
+!*.csv
+!*.db
+*.lock

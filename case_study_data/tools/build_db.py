@@ -5,7 +5,7 @@ the summary views as CSV under csv/. Rebuilds from scratch each time; nothing in
 
 Inputs (all optional except the manifest): raw/timing/<job>/ (canon.db, versions.tsv, accuracy.jsonl, logs/, job.json),
 raw/profile/<job>/ (<kernel>/<label>.csv, versions.tsv, work_counts.json, job.json), raw/baseline/<job>/ (Jan's
-cuSPARSE references), raw/baseline/numba/ (Eliisabet's Numba campaign files: campaign*.json + summary*.csv).
+cuSPARSE references), raw/baseline/numba/canon.db (Eliisabet's Numba handoff).
 """
 
 import csv
@@ -223,24 +223,28 @@ def add_baseline(db, kernel, name, impl, hardware, datatype, primary, source, no
 def load_baselines(db) -> list[str]:
     warnings = []
     kernels = {r[0]: r[1] for r in db.execute("SELECT kernel, datatype FROM kernel")}
-    numba = RAW / "baseline" / "numba"
-    if numba.is_dir():
-        hardware = {}
-        for s in numba.glob("summary*.csv"):
-            with open(s) as f:
-                for r in csv.DictReader(f):
-                    hardware[r["kernel"]] = f"{r['cpu_model']}, {r['physical_cores']} cores"
-        for c in sorted(numba.glob("campaign*.json")):
-            for case in json.loads(c.read_text())["cases"]:
-                k = case["kernel"]
-                if k not in kernels or case.get("preset") != "XL":
-                    continue
-                if case.get("cli_datatype") != kernels[k]:
-                    warnings.append(f"numba {k}: measured in {case.get('cli_datatype')}, the case study uses {kernels[k]}")
-                runs = [r["samples_ms"] for r in case["runs"] if r.get("status") == "verified"]
-                add_baseline(db, k, "numba-48c", "Numba (the repo's CPU baseline)", hardware.get(k, "48 cores"),
-                             case.get("cli_datatype", ""), 1, f"raw/baseline/numba/{c.name} (Eliisabet, Euler)",
-                             "independent processes = repeats; 1 warm-up call each", runs)
+    # Eliisabet's handoff canon.db (harness schema): repeat 1 = run 'cpu-numba' (her default baseline), repeat 2 =
+    # 'cpu-numba-repeat2'; separate processes, 20 retained calls each.
+    numba = RAW / "baseline" / "numba" / "canon.db"
+    if numba.is_file():
+        src = sqlite3.connect(f"file:{numba}?mode=ro", uri=True)
+        for k, dtype in kernels.items():
+            rows = {run: (dt, cpu, v, s, json.loads(reps)) for run, dt, cpu, v, s, reps in src.execute(
+                "SELECT run, datatype, cpu, validated, status, reps_ms FROM canon WHERE kernel = ? AND preset = 'XL' "
+                "AND run IN ('cpu-numba', 'cpu-numba-repeat2')", (k,))}
+            if "cpu-numba" not in rows:
+                warnings.append(f"numba {k}: not in raw/baseline/numba/canon.db")
+                continue
+            reps = [rows[r] for r in ("cpu-numba", "cpu-numba-repeat2") if r in rows]
+            for dt, _cpu, v, s, _ in reps:
+                if dt != dtype or v != 1 or s != "ok":
+                    warnings.append(f"numba {k}: {dt}, validated={v}, status={s} (case study: {dtype})")
+            add_baseline(db, k, "numba-48c", "Numba (the repo's CPU baseline)", f"{reps[0][1]}, 48 cores",
+                         reps[0][0], 1, "raw/baseline/numba/canon.db (Eliisabet's handoff, origin/benchmarking_numbas "
+                         "@ bcdc1c34d, harness 1.0.5, Euler)",
+                         "repeat 1 = run cpu-numba (her default baseline), repeat 2 = cpu-numba-repeat2; separate "
+                         "processes; the two can differ by tens of percent (see raw/baseline/numba/README.md)",
+                         [r[4] for r in reps])
     for d, _facts in jobs_in("baseline"):
         mf = sorted((d / "minife").glob("rep*/ref_cusparse_XL.json"))
         if mf:
