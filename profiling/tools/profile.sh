@@ -21,6 +21,8 @@
 # Usage, from the repo root, as ONE job (ask before submitting, see working rules):
 #   RUNS="minife:v8:M minife:v8:XL sptrsv_level:v5_vector_row:XL" srun -A dphpc --gpus 5060ti:1 -t <min> bash profiling/tools/profile.sh
 #
+# Optional: NCU_EXTRA = more ncu arguments, e.g. "--section ComputeWorkloadAnalysis" (per-pipe utilization).
+#
 # The body is one function called on the last line, so bash parses the whole file before running it.
 set -uo pipefail
 
@@ -73,7 +75,7 @@ main() {
       echo "=== $entry: ncu ==="
       if ncu --profile-from-start off --kernel-name "regex:${NCU_KERNELS[$kernel]}" \
            --launch-count "${NCU_COUNT[$kernel]}" --section SpeedOfLight --section MemoryWorkloadAnalysis \
-           --section Occupancy --section LaunchStats --section WarpStateStats --section SchedulerStats --force-overwrite -o "$raw/$stem" \
+           --section Occupancy --section LaunchStats --section WarpStateStats --section SchedulerStats ${NCU_EXTRA:-} --force-overwrite -o "$raw/$stem" \
            python "$py" "${args[@]}" --capture --warmup 0; then
         # ncu >= 2026.3 writes a compressed .ncu-repz; older versions a .ncu-rep.
         local rep="$raw/$stem.ncu-repz"; [[ -f $rep ]] || rep="$raw/$stem.ncu-rep"
