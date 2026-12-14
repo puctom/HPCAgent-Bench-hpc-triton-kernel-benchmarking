@@ -1,10 +1,10 @@
 metric,ncu_name,unit,agg,meaning
 time_ns,gpu__time_duration.sum,ns,sum,GPU time of the kernel launches (under the profiler: use sample for times)
-dram_read_bytes,dram__bytes_op_read.sum,byte,sum,bytes read from DRAM
-dram_write_bytes,dram__bytes_op_write.sum,byte,sum,bytes written to DRAM
-dram_throughput_pct,dram__throughput.avg.pct_of_peak_sustained_elapsed,%,time_weighted,DRAM throughput as % of peak
+dram_read_bytes,dram__bytes_op_read.sum,byte,sum,"bytes read from DRAM (per kernel, L2 flushed before each kernel: over-counts when kernels reuse L2; for the whole call use dram_*_call)"
+dram_write_bytes,dram__bytes_op_write.sum,byte,sum,"bytes written to DRAM (per kernel, L2 flushed before each kernel: over-counts when kernels reuse L2; for the whole call use dram_*_call)"
+dram_throughput_pct,dram__throughput.avg.pct_of_peak_sustained_elapsed,%,time_weighted,"DRAM throughput as % of peak (per kernel, cold L2)"
 l2_bytes,lts__t_bytes.sum,byte,sum,bytes through the L2 cache
-l2_hit_pct,lts__t_sector_hit_rate.pct,%,time_weighted,L2 sector hit rate
+l2_hit_pct,lts__t_sector_hit_rate.pct,%,time_weighted,"L2 sector hit rate (per kernel, cold L2)"
 fp64_add,sm__sass_thread_inst_executed_op_dadd_pred_on.sum,inst,sum,executed fp64 adds (thread level)
 fp64_mul,sm__sass_thread_inst_executed_op_dmul_pred_on.sum,inst,sum,executed fp64 multiplies (thread level)
 fp64_fma,sm__sass_thread_inst_executed_op_dfma_pred_on.sum,inst,sum,executed fp64 FMAs (thread level): flops = add + mul + 2 fma
@@ -29,3 +29,6 @@ occupancy_pct,sm__warps_active.avg.pct_of_peak_sustained_active,%,time_weighted,
 registers,launch__registers_per_thread,reg,max,registers per thread
 grid_size,launch__grid_size,blocks,max,blocks per launch (largest launch)
 block_size,launch__block_size,threads,max,threads per block (largest launch)
+dram_read_bytes_call,dram__bytes_op_read.sum,byte,sum,"bytes read from DRAM for the whole timed call as one range (range replay, caches not flushed, write-backs and copies included): use this for rooflines and bandwidth (job profile_range)"
+dram_write_bytes_call,dram__bytes_op_write.sum,byte,sum,"bytes written to DRAM for the whole timed call as one range (range replay, caches not flushed, write-backs and copies included): use this for rooflines and bandwidth (job profile_range)"
+l2_bytes_call,lts__t_bytes.sum,byte,sum,"bytes through the L2 cache for the whole timed call as one range (range replay, caches not flushed, write-backs and copies included): use this for rooflines and bandwidth (job profile_range)"
