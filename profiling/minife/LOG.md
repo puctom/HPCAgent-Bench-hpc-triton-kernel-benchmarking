@@ -340,3 +340,39 @@ performance = flops / median call time of this protocol. `profiling/tools/roofli
   5.1 TFLOP at 340 GFLOP/s = 92% of the fp64 peak, i.e. compute-bound on redundant work); v1a-v6 ~4x (padded lanes
   multiply too; the 5-step row reduction runs on all 32 lanes); v7 1.66x (8 lanes: a quarter of the reduction work);
   v2b -> v3 206.7 -> 178.3 GFLOP = the per-element divisions removed from the updates.
+
+## v9, v10 from the case study; v11 (2026-12-14)
+
+v9 (fp32 matrix values + reliable updates) and v10 (upper half of the symmetric matrix, fp64 atomics) were written in
+the case-study cross-kernel round and committed by Yagiz to `case-study-data` (`3639c1506`); copied here unchanged as
+`minife_triton_v9.py` / `_v10.py` (commit `b49d1f681`). Case-study XL medians (3 jobs x 10 calls, not bench.sh):
+v8 765.2, v9 686.4, v10 651.4 ms. v9 lowers the matrix values to fp32 (passes the fp64 validation through reliable
+updates); v10 is fp64 throughout.
+
+**Bottleneck of v10** (case-study ncu, job 15222): `sym_spmv_kernel` 453 of ~650 ms, DRAM 72% busy, **fp64 pipe 83%**,
+i.e. limited by fp64 throughput, not memory (v8's SpMV: DRAM 97%, fp64 53%). Executed per stored slot (115 M slots =
+n rows x 16, 13.9 real entries per row): 2 DMUL + 1 DFMA + 3 DADD. SASS (sm_120, compiled on the login node with
+Triton's nvdisasm) shows why: the 16-lane `tl.sum` is a 4-step butterfly run on every lane, and the compiler computes
+each product twice (DMUL to shuffle, DFMA with the partner); plus 1 DMUL for the mirrored entry.
+
+**v11** = v10 with (a) v7's trick in the half-storage SpMV: 4 lanes x 4 entries per row, each lane sums its entries
+with DFMA in a register, then a 2-step butterfly; (b) p.Ap from the same kernel: p^T A p = 2 p^T U p - p^T D p, summed
+per row there (the diagonal is the first upper entry, checked by its column), so `dot_partial_kernel` (28 ms,
+11.6 GB per call) is gone. Static SASS, fp64 instructions per slot (incl. the per-thread p.Ap tail):
+v10 6.0; v11 4.5 (32 rows/program, 48 regs), **3.9 (64 rows, 72 regs, chosen)**, 3.1 (128 rows, 128 regs). Expected:
+fp64 time ~290 ms < DRAM time ~335 ms, so the SpMV should be memory-bound again; call ~651 -> ~500 ms (estimate, not
+measured).
+
+**Result (job 15450, 2026-12-14, studgpu-node09, bench.sh, validated, canon.db `triton-v9/v10/v11`):** XL medians
+v9 681.2, v10 647.5, **v11 551.4 ms** (1.17x v10, 1.39x v8 764, 8.53x Numba); S 40.8 ms. All validations SUCCESS.
+Estimate was ~500 ms: v11's SpMV is not yet at the memory floor; profile it (ncu: DRAM %, fp64 pipe %) before the
+next step. GRADED -> v11.
+
+## v12 (2026-12-14): deferred x update
+
+v11 profile (job 15455, torch + ncu): sym_spmv_dot 354 ms, DRAM 93.8% (414 GB/s), fp64 pipe 70% -> memory-bound;
+update_xr 83 ms (~94%), update_p 60 ms (87%). Everything streams near the roof, so only fewer bytes help.
+Not done: 16-bit col - row offsets and int32 upper-half row offsets, as they would cap sizes a GPU can still hold.
+v12 moves x += alpha p into the next p update (reads p anyway): 9 vector passes per iteration instead of 10,
+~5.7 GB less per call. **Job 15460** (same job, validated incl. XL later-call): **v12 537.3 ms**, v11 551.6 ms ->
+1.027x, -14.2 ms (estimate 14 ms). S 41.5 ms. GRADED -> v12. Whole call ~208 GB / 537 ms = ~387 GB/s (86% of peak).
