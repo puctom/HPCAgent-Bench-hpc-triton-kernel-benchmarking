@@ -3,6 +3,7 @@
 Figures and tables built from `case_study_data/case_study.db` (and, for the traffic bounds, the Nsight Compute
 exports in `raw/profile/<job>/`). The scripts only read the data; they never change the database or `tools/`.
 Run them from the repository root on a login node (no GPU needed).
+The state of the branch and what is open: `HANDOVER.md`.
 
 | Script | Writes |
 |---|---|
